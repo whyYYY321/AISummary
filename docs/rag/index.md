@@ -16,12 +16,12 @@ RAG（Retrieval-Augmented Generation，检索增强生成）通过检索外部�
 
 ## 携程助手项目
 
-- [携程智能助手项目](./ctrip-assistant.md)：网页内嵌 PDF，可直接翻阅。
+- [携程智能助手项目](./ctrip-assistant.md)：项目正文与工作流。
 
 ## 其他配套资料
 
-- [GraphRAG + 多模态 RAG + Ragas（含答案）](./graphrag-multimodal-rag-ragas.md)：网页内嵌 PDF，可直接翻阅。
-- [RAG + LangGraph + Milvus](/rag/pdfs/rag-langgraph-milvus.pdf)
+- [GraphRAG + 多模态 RAG + Ragas（含答案）](./graphrag-multimodal-rag-ragas.md)：项目正文与工作流。
+- [RAG + LangGraph + Milvus](./rag-langgraph-milvus.md)：企业知识库与检索流程。
 
 ## 学习路径
 

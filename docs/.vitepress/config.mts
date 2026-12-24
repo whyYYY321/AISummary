@@ -8,6 +8,7 @@ export default withMermaid(defineConfig({
   title: '知识库笔记',
   description: '个人知识库：AI 大模型、LangChain、LangGraph、RAG 等学习笔记',
   cleanUrls: true,
+  srcExclude: ['ctrip-assistant.md', 'graphrag-multimodal-rag-ragas.md', 'rag-langgraph-milvus.md'],
   ignoreDeadLinks: true,
 
   mermaid: {
@@ -97,7 +98,8 @@ export default withMermaid(defineConfig({
           text: '项目资料',
           items: [
             { text: '携程智能助手项目', link: '/rag/ctrip-assistant' },
-            { text: 'GraphRAG + 多模态 RAG + Ragas', link: '/rag/graphrag-multimodal-rag-ragas' }
+            { text: 'GraphRAG + 多模态 RAG + Ragas', link: '/rag/graphrag-multimodal-rag-ragas' },
+            { text: 'RAG + LangGraph + Milvus', link: '/rag/rag-langgraph-milvus' }
           ]
         }
       ]
