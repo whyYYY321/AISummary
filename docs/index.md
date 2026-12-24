@@ -4,7 +4,6 @@ layout: page
 hero:
   name: 知识库笔记
   text: 大模型应用学习与项目实践
-  tagline: LangChain、LangGraph、携程助手与 RAG，从基础概念到项目方案
   actions:
     - theme: brand
       text: 开始阅读

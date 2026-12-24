@@ -5,7 +5,7 @@ interface HomeContent {
   hero: {
     name: string
     text: string
-    tagline: string
+    tagline?: string
     actions: { text: string; link: string }[]
   }
   features: { title: string; details: string; link: string }[]
@@ -19,7 +19,7 @@ const { frontmatter } = useData<HomeContent>()
     <section class="home-intro" aria-labelledby="home-title">
       <h1 id="home-title">{{ frontmatter.hero.name }}</h1>
       <p class="intro-subtitle">{{ frontmatter.hero.text }}</p>
-      <p class="intro-description">{{ frontmatter.hero.tagline }}</p>
+      <p v-if="frontmatter.hero.tagline" class="intro-description">{{ frontmatter.hero.tagline }}</p>
       <a
         v-for="action in frontmatter.hero.actions"
         :key="action.link"
