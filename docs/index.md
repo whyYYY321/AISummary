@@ -26,6 +26,10 @@ features:
     title: RAG 项目
     details: 传统 RAG 检索增强、多模态文档解析与问答流程。
     link: /rag/
+  - icon: 🦞
+    title: OpenClaw 企业实战
+    details: 从 Agent 概念到 OpenClaw：DeepAgents、文件后端、SubAgent、沙箱、上下文工程与 ERP 智能采购助手实战。
+    link: /openclaw/
 ---
 
 <script setup>

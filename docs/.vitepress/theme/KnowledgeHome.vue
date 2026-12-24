@@ -155,6 +155,10 @@ const { frontmatter } = useData<HomeContent>()
   color: var(--vp-c-text-2);
 }
 
+.library-grid > .library-entry:last-child:nth-child(odd) {
+  grid-column: 1 / -1;
+}
+
 .entry-arrow {
   flex: none;
   color: var(--vp-c-brand-1);
