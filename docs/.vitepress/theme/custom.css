@@ -1,29 +1,42 @@
 :root {
-  --vp-c-bg: #f8f3e9;
-  --vp-c-bg-soft: #f0e6d8;
-  --vp-c-bg-alt: #f3e9dc;
-  --vp-c-bg-elv: #fcf7ef;
-  --vp-c-text-1: #302b26;
-  --vp-c-text-2: #61564c;
-  --vp-c-brand-1: #a34e35;
-  --vp-c-brand-2: #b65e43;
-  --vp-c-brand-3: #b96145;
-  --vp-c-brand-soft: rgba(204, 120, 92, .16);
-  --vp-button-brand-bg: #ad573c;
-  --vp-button-brand-hover-bg: #97472f;
-  --vp-button-brand-active-bg: #843d28;
+  --reading-serif: Georgia, 'Noto Serif SC', 'Songti SC', SimSun, serif;
+  --vp-c-bg: #f5f2eb;
+  --vp-c-bg-soft: #ebe7de;
+  --vp-c-bg-alt: #eeeae2;
+  --vp-c-bg-elv: #faf8f2;
+  --vp-c-text-1: #292724;
+  --vp-c-text-2: #59544d;
+  --vp-c-text-3: #6d675f;
+  --vp-c-divider: #ded8cd;
+  --vp-c-border: #d6cfc3;
+  --vp-c-brand-1: #a44930;
+  --vp-c-brand-2: #b65b3e;
+  --vp-c-brand-3: #bd6245;
+  --vp-c-brand-soft: rgba(217, 119, 87, .14);
+  --vp-button-brand-bg: #a94f35;
+  --vp-button-brand-hover-bg: #93422c;
+  --vp-button-brand-active-bg: #803923;
+  --vp-button-brand-text: #fffaf4;
+  --vp-code-bg: #eae5dc;
+  --vp-code-block-bg: #eee9df;
 }
 
 body {
-  background: #f8f3e9 url('./claude-warm-background.svg') center / cover no-repeat fixed;
+  background: var(--vp-c-bg);
 }
 
 .VPNavBar, .VPSidebar {
-  background-color: rgba(248, 243, 233, .94) !important;
+  background-color: var(--vp-c-bg) !important;
 }
 
-.VPFeature {
-  background-color: rgba(250, 245, 236, .82) !important;
+.VPNavBar .divider-line {
+  background-color: var(--vp-c-divider) !important;
+}
+
+.VPDoc .vp-doc :is(h1, h2, h3, h4) {
+  font-family: var(--reading-serif);
+  font-weight: 600;
+  letter-spacing: -.015em;
 }
 
 .VPDoc .aside .aside-curtain {
@@ -35,22 +48,19 @@ body {
 }
 
 .dark {
-  --vp-c-bg: #24211e;
-  --vp-c-bg-soft: #302a26;
-  --vp-c-bg-alt: #292521;
-  --vp-c-bg-elv: #332d28;
-  --vp-c-text-1: #f4e9db;
-  --vp-c-text-2: #c9b8a8;
-  --vp-c-brand-1: #e59a7b;
-  --vp-c-brand-2: #d88767;
-  --vp-c-brand-3: #ad573c;
-  --vp-c-brand-soft: rgba(204, 120, 92, .18);
-}
-
-.dark body {
-  background: radial-gradient(ellipse at bottom right, #50352b, #24211e 70%) fixed;
-}
-
-.dark .VPNavBar, .dark .VPSidebar, .dark .VPFeature {
-  background-color: rgba(48, 42, 38, .94) !important;
+  --vp-c-bg: #262421;
+  --vp-c-bg-soft: #302d28;
+  --vp-c-bg-alt: #211f1c;
+  --vp-c-bg-elv: #302d28;
+  --vp-c-text-1: #f3eee5;
+  --vp-c-text-2: #c9c0b4;
+  --vp-c-text-3: #aaa093;
+  --vp-c-divider: #454039;
+  --vp-c-border: #504940;
+  --vp-c-brand-1: #e69777;
+  --vp-c-brand-2: #da805e;
+  --vp-c-brand-3: #b65b3e;
+  --vp-c-brand-soft: rgba(217, 119, 87, .16);
+  --vp-code-bg: #35312c;
+  --vp-code-block-bg: #211f1c;
 }

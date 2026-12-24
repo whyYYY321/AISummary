@@ -64,7 +64,8 @@ const { frontmatter } = useData<HomeContent>()
 .home-intro h1 {
   margin: 0;
   font-size: clamp(42px, 6vw, 76px);
-  font-weight: 750;
+  font-family: var(--reading-serif);
+  font-weight: 500;
   line-height: 1.14;
   letter-spacing: -.045em;
   color: var(--vp-c-text-1);
@@ -73,7 +74,8 @@ const { frontmatter } = useData<HomeContent>()
 .intro-subtitle {
   margin: 16px 0 0;
   font-size: clamp(22px, 3vw, 36px);
-  font-weight: 600;
+  font-family: var(--reading-serif);
+  font-weight: 500;
   line-height: 1.35;
   color: var(--vp-c-text-1);
 }
@@ -92,7 +94,7 @@ const { frontmatter } = useData<HomeContent>()
   gap: 18px;
   margin-top: 26px;
   padding: 11px 20px;
-  border-radius: 8px;
+  border-radius: 10px;
   background: var(--vp-button-brand-bg);
   color: #fff;
   font-size: 15px;
@@ -108,7 +110,8 @@ const { frontmatter } = useData<HomeContent>()
 .home-library h2 {
   margin: 0 0 22px;
   font-size: clamp(24px, 3vw, 32px);
-  font-weight: 700;
+  font-family: var(--reading-serif);
+  font-weight: 600;
   line-height: 1.3;
   color: var(--vp-c-text-1);
 }
@@ -126,14 +129,16 @@ const { frontmatter } = useData<HomeContent>()
   min-height: 132px;
   padding: 24px 26px;
   border-radius: 12px;
+  border: 1px solid var(--vp-c-divider);
   background: var(--vp-c-bg-elv);
   color: var(--vp-c-text-1);
   text-decoration: none;
-  transition: background-color .18s ease;
+  transition: background-color .18s ease, border-color .18s ease;
 }
 
 .library-entry:hover {
   background: var(--vp-c-bg-soft);
+  border-color: var(--vp-c-border);
 }
 
 .library-entry h3 {
