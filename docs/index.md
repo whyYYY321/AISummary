@@ -9,9 +9,6 @@ hero:
     - theme: brand
       text: 开始阅读
       link: /langchain/
-    - theme: alt
-      text: 浏览 RAG 项目
-      link: /rag/
 
 features:
   - icon: 🔗
