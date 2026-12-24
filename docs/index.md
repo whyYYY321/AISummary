@@ -1,5 +1,5 @@
 ---
-layout: home
+layout: page
 
 hero:
   name: 知识库笔记
@@ -28,3 +28,9 @@ features:
     details: 传统 RAG 检索增强、多模态文档解析与问答流程。
     link: /rag/
 ---
+
+<script setup>
+import KnowledgeHome from './.vitepress/theme/KnowledgeHome.vue'
+</script>
+
+<KnowledgeHome />
