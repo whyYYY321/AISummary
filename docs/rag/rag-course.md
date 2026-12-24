@@ -277,7 +277,7 @@ RAG 中 Prompt 的重点不是“自由发挥”，而是限制模型尽量基�
 
 ```Python
 from langchain_core.documents import Document
-from langchain_openai import OpenAIEmbeddings, ChatOpenAI
+from langchain_openai import OpenAIEmbeddings
 from langchain_chroma import Chroma
 from langchain_text_splitters import RecursiveCharacterTextSplitter
 from langchain_core.prompts import ChatPromptTemplate
@@ -287,136 +287,67 @@ from langchain_core.output_parsers import StrOutputParser
 from env_utils import OPENAI_API_KEY, OPENAI_BASE_URL
 from my_llm import llm
 
-# 1. 准备原始长文档
-# 实际项目中，这些内容可能来自 PDF、Word、网页、数据库、Markdown 文件等
+# 1. 准备原始文档（实际来自 PDF/Word/网页/DB 等）
 raw_documents = [
     Document(
-        page_content="""
-        课程售后规则：
-        用户购买课程后，如果在 7 天内没有观看超过 20% 的课程内容，可以申请退款。
-        如果课程已经观看超过 20%，原则上不支持退款，但可以联系人工客服进行特殊情况审核。
-        如果课程包含一次性资料包、专属社群服务或线下辅导服务，退款时需要根据实际使用情况进行核算。
-        退款申请提交后，工作人员会在 3 个工作日内完成审核。
-        """,
-        metadata={"source": "refund_policy", "type": "售后规则"}
+        page_content="课程售后规则：7 天内未观看超过 20% 可申请退款；超过 20% 原则上不支持退款，"
+                     "可联系人工客服审核；含资料包/社群/线下服务需核算；3 个工作日内完成审核。",
+        metadata={"source": "refund_policy", "type": "售后规则"},
     ),
     Document(
-        page_content="""
-        发票规则：
-        用户可以在订单完成后 30 天内申请电子普通发票。
-        发票抬头可以选择个人或企业。
-        如果需要企业发票，用户需要提供企业名称、纳税人识别号和接收邮箱。
-        发票申请提交后，一般会在 5 个工作日内开具。
-        """,
-        metadata={"source": "invoice_policy", "type": "发票规则"}
+        page_content="发票规则：订单完成后 30 天内可申请电子发票，抬头可选个人或企业，5 个工作日内开具。",
+        metadata={"source": "invoice_policy", "type": "发票规则"},
     ),
-    Document(
-        page_content="""
-        RAG 技术说明：
-        RAG 的全称是 Retrieval-Augmented Generation，中文通常叫检索增强生成。
-        它的核心流程是先根据用户问题检索相关知识，再把检索结果放入 Prompt，最后交给大模型生成答案。
-        在 RAG 系统中，Embedding 模型负责把文本转换成向量，向量数据库负责相似度检索，大模型负责基于上下文组织答案。
-        """,
-        metadata={"source": "rag_intro", "type": "技术说明"}
-    ),
+    # RAG 技术说明 等其他文档同理，略
 ]
 
-
-# 2. 文本切分
-# chunk_size：每个文本块的最大长度
-# chunk_overlap：相邻文本块之间保留一部分重叠内容，减少语义断裂
+# 2. 文本切分（overlap 减少语义断裂），并补充 chunk_id 便于排查
 text_splitter = RecursiveCharacterTextSplitter(
-    chunk_size=120,
-    chunk_overlap=30,
-    separators=["\n\n", "\n", "。", "，", " ", ""]
+    chunk_size=120, chunk_overlap=30, separators=["\n\n", "\n", "。", "，", " ", ""]
 )
-
 split_documents = text_splitter.split_documents(raw_documents)
-
-# 给每个切分后的 chunk 补充一个 chunk_id，方便观察和排查
 for index, doc in enumerate(split_documents):
     doc.metadata["chunk_id"] = index
 
-print("切分后的文档块数量：", len(split_documents))
-for doc in split_documents:
-    print("\n--- chunk ---")
-    print("内容：", doc.page_content)
-    print("元数据：", doc.metadata)
-
-
-# 3. 准备 Embedding 模型
+# 3. Embedding 模型
 embedding_model = OpenAIEmbeddings(
-    model="text-embedding-3-large",
-    dimensions=2560,  # 维度
-    api_key=OPENAI_API_KEY,
-    base_url=OPENAI_BASE_URL,
+    model="text-embedding-3-large", dimensions=2560,
+    api_key=OPENAI_API_KEY, base_url=OPENAI_BASE_URL,
 )
 
-
-# 4. 创建向量数据库
-# 这里写入的是 split_documents，而不是 raw_documents
+# 4. 向量库（写入的是切分后的 split_documents）→ 5. Retriever
 vector_store = Chroma.from_documents(
-    documents=split_documents,
-    embedding=embedding_model,
-    collection_name="rag_demo",
-    persist_directory="./chroma_rag_db"
+    documents=split_documents, embedding=embedding_model,
+    collection_name="rag_demo", persist_directory="./chroma_rag_db",
 )
+retriever = vector_store.as_retriever(search_kwargs={"k": 3})
 
-
-# 5. 创建 Retriever
-retriever = vector_store.as_retriever(
-    search_kwargs={"k": 3}
-)
-
-
-# 6. 准备 Prompt
+# 6. Prompt
 prompt = ChatPromptTemplate.from_template("""
-你是一个严谨的课程问答助手。
-请只根据下面提供的资料回答用户问题。
-如果资料中没有答案，请明确回答：资料中没有找到相关信息。
-不要编造不存在的规则。
-
+你是一个严谨的课程问答助手。请只根据下面提供的资料回答用户问题。
+如果资料中没有答案，请明确回答：资料中没有找到相关信息。不要编造规则。
 资料：
 {context}
-
 用户问题：
 {question}
 """)
 
-
-# 7. 定义文档格式化函数
-# retriever 返回的是 Document 列表，需要把它们拼接成字符串放进 Prompt
-# 这里顺便保留 source 和 chunk_id，方便观察答案来自哪些文档块
-
+# 7. 检索结果格式化：Document 列表 → 带来源和 chunk_id 的字符串
 def format_docs(docs):
-    formatted = []
-    for doc in docs:
-        source = doc.metadata.get("source", "unknown")
-        chunk_id = doc.metadata.get("chunk_id", "unknown")
-        formatted.append(
-            f"来源：{source}，chunk_id：{chunk_id}\n内容：{doc.page_content}"
-        )
-    return "\n\n".join(formatted)
-
+    return "\n\n".join(
+        f"来源：{d.metadata.get('source', 'unknown')}，chunk_id：{d.metadata.get('chunk_id', 'unknown')}\n"
+        f"内容：{d.page_content}"
+        for d in docs
+    )
 
 # 8. 构建 RAG Chain
 rag_chain = (
-    {
-        "context": retriever | format_docs,
-        "question": RunnablePassthrough()
-    }
-    | prompt
-    | llm
-    | StrOutputParser()
+    {"context": retriever | format_docs, "question": RunnablePassthrough()}
+    | prompt | llm | StrOutputParser()
 )
 
-
 # 9. 提问测试
-question = "我买了课程以后不想学了，可以退款吗？"
-answer = rag_chain.invoke(question)
-
-print("\n用户问题：", question)
-print("模型回答：")
+answer = rag_chain.invoke("我买了课程以后不想学了，可以退款吗？")
 print(answer)
 ```
 
@@ -436,271 +367,93 @@ from operator import itemgetter
 
 from langchain_chroma import Chroma
 from langchain_community.document_loaders import WebBaseLoader
-
 from langchain_core.chat_history import InMemoryChatMessageHistory
 from langchain_core.output_parsers import StrOutputParser
 from langchain_core.prompts import ChatPromptTemplate, MessagesPlaceholder
 from langchain_core.runnables import RunnablePassthrough
 from langchain_core.runnables.history import RunnableWithMessageHistory
 from langchain_openai import OpenAIEmbeddings
-
 from langchain_text_splitters import RecursiveCharacterTextSplitter
 
 from env_utils import OPENAI_API_KEY, OPENAI_BASE_URL
 from langchain_demo.my_llm import llm
 
-# =========================
-# 1. 准备 Embedding 模型
-# =========================
-embedding_model = OpenAIEmbeddings(
-    model="text-embedding-3-large",
-    dimensions=2560,  # 维度
-    api_key=OPENAI_API_KEY,
-    base_url=OPENAI_BASE_URL,
-)
+embedding_model = OpenAIEmbeddings(model="text-embedding-3-large", dimensions=2560,
+                                   api_key=OPENAI_API_KEY, base_url=OPENAI_BASE_URL)
+vector_store = Chroma(collection_name="t_agent_blog", embedding_function=embedding_model,
+                      persist_directory="../chroma_db")
 
-# =========================
-# 2. 创建 Chroma 向量数据库
-# =========================
-vector_store = Chroma(
-    collection_name="t_agent_blog",
-    embedding_function=embedding_model,
-    persist_directory="../chroma_db",
-)
-
-
-# =========================
-# 3. 构建向量数据库
-# =========================
+# 首次构建知识库时运行（后续问答不要重复运行，避免重复写入）
 def create_dense_db():
-    """
-    把 Lilian Weng 关于 Agent 的博客数据写入向量数据库。
-
-    注意：
-    这个函数一般只在第一次构建知识库时运行。
-    后续问答时不要重复运行，否则可能重复写入相同内容。
-    """
-
     docs_list = WebBaseLoader(
         web_paths=("https://lilianweng.github.io/posts/2023-06-23-agent/",),
-        bs_kwargs=dict(
-            parse_only=bs4.SoupStrainer(
-                class_=(
-                    "post-content",
-                    "post-title",
-                    "post-header",
-                )
-            )
-        ),
+        bs_kwargs=dict(parse_only=bs4.SoupStrainer(class_=("post-content", "post-title", "post-header"))),
     ).load()
-
-    print("原始 Document 数量：", len(docs_list))
-
-    text_splitter = RecursiveCharacterTextSplitter(
-        chunk_size=1000,
-        chunk_overlap=200,
-    )
-
-    splits = text_splitter.split_documents(docs_list)
-
-    print("切分后的 chunk 数量：", len(splits))
-
+    splits = RecursiveCharacterTextSplitter(chunk_size=1000, chunk_overlap=200).split_documents(docs_list)
     for index, doc in enumerate(splits):
         doc.metadata["chunk_id"] = index + 1
         doc.metadata["source"] = "lilianweng_agent_blog"
-
-    ids = [f"agent_blog_chunk_{index + 1}" for index in range(len(splits))]
-
-    vector_store.add_documents(
-        documents=splits,
-        ids=ids,
-    )
-
-    print("向量数据库构建完成")
-
-
-# 第一次构建知识库时打开
+    vector_store.add_documents(documents=splits, ids=[f"agent_blog_chunk_{i+1}" for i in range(len(splits))])
 # create_dense_db()
 
-
-# =========================
-# 4. 创建 Retriever
-# =========================
-retriever = vector_store.as_retriever(
-    search_kwargs={"k": 4}
-)
-
-
-# =========================
-# 5. 格式化检索结果
-# =========================
+retriever = vector_store.as_retriever(search_kwargs={"k": 4})
 
 def format_docs(docs):
-    """
-    把 Retriever 检索到的 Document 列表拼成字符串，
-    用于填入 Prompt 的 {context}。
-    """
+    """把检索到的 Document 列表拼成字符串，填入 Prompt 的 {context}"""
+    return "\n\n".join(
+        f"【资料{i}】\n来源：{d.metadata.get('source', '未知来源')}\n"
+        f"片段编号：{d.metadata.get('chunk_id', '未知片段')}\n内容：{d.page_content}"
+        for i, d in enumerate(docs, start=1)
+    )
 
-    formatted_docs = []
+# 6. “问题上下文”链：结合聊天历史把当前问题改写成独立问题
+contextualize_q_prompt = ChatPromptTemplate.from_messages([
+    ("system", "给定聊天历史和最新用户问题，将其重新表述为一个独立问题（不需要聊天历史也能理解）。"
+               "不要回答问题，只需在需要时改写，否则保持原样。"),
+    MessagesPlaceholder("chat_history"),
+    ("human", "{input}"),
+])
+contextualize_question_chain = contextualize_q_prompt | llm | StrOutputParser()
 
-    for index, doc in enumerate(docs, start=1):
-        source = doc.metadata.get("source", "未知来源")
-        chunk_id = doc.metadata.get("chunk_id", "未知片段")
-
-        formatted_docs.append(
-            f"【资料{index}】\n"
-            f"来源：{source}\n"
-            f"片段编号：{chunk_id}\n"
-            f"内容：{doc.page_content}"
-        )
-
-    return "\n\n".join(formatted_docs)
-
-
-# =========================
-# 6. 构建“问题上下文”链
-# =========================
-contextualize_q_system_prompt = (
-    "给定聊天历史和最新的用户问题（可能引用聊天历史中的上下文），"
-    "将其重新表述为一个独立的问题（不需要聊天历史也能理解）。"
-    "不要回答问题，只需在需要时重新表述问题，否则保持原样。"
-)
-
-contextualize_q_prompt = ChatPromptTemplate.from_messages(
-    [
-        ("system", contextualize_q_system_prompt),
-        MessagesPlaceholder("chat_history"),
-        ("human", "{input}"),
-    ]
-)
-
-contextualize_question_chain = (
-        contextualize_q_prompt
-        | llm
-        | StrOutputParser()
-)
-
-# =========================
-# 7. 构建 RAG 回答链
-# =========================
-
-system_prompt = (
-    "你是一个用于问答任务的助手。"
-    "请根据下面检索到的上下文回答用户问题。"
-    "上下文可能是英文资料，但你需要用中文回答。"
-    "如果上下文中没有足够信息，请直接说不知道，不要编造答案。"
-    "回答尽量简洁，最多三句话。"
-    "\n\n"
-    "检索到的上下文："
-    "\n"
-    "{context}"
-)
-
-qa_prompt = ChatPromptTemplate.from_messages(
-    [
-        ("system", system_prompt),
-        MessagesPlaceholder("chat_history"),
-        ("human", "{input}"),
-    ]
-)
+# 7. RAG 回答链
+qa_prompt = ChatPromptTemplate.from_messages([
+    ("system", "你是一个问答助手。请根据下面检索到的上下文回答用户问题，用中文回答。"
+               "信息不足时直接说不知道，不要编造，回答尽量简洁。\n\n检索到的上下文：\n{context}"),
+    MessagesPlaceholder("chat_history"),
+    ("human", "{input}"),
+])
 
 rag_chain = (
-    RunnablePassthrough.assign(
-        # 1）根据聊天历史，把当前问题改写成独立问题
-        standalone_question=contextualize_question_chain
-    )
-    .assign(
-        # 2）用独立问题去向量数据库检索
-        context=lambda x: retriever.invoke(x["standalone_question"])
-    )
-    .assign(
-        # 3）把检索结果填入 Prompt，然后生成答案
-        answer=(
-                {
-                    "context": lambda x: format_docs(x["context"]),
-                    "chat_history": itemgetter("chat_history"),
-                    "input": itemgetter("input"),
-                }
-                | qa_prompt
-                | llm
-                | StrOutputParser()
-        )
-    )
+    RunnablePassthrough.assign(standalone_question=contextualize_question_chain)   # 1) 改写为独立问题
+    .assign(context=lambda x: retriever.invoke(x["standalone_question"]))          # 2) 检索
+    .assign(answer=(                                                               # 3) 生成答案
+        {
+            "context": lambda x: format_docs(x["context"]),
+            "chat_history": itemgetter("chat_history"),
+            "input": itemgetter("input"),
+        }
+        | qa_prompt | llm | StrOutputParser()
+    ))
 )
 
-# =========================
-# 8. 添加会话历史
-# =========================
-
+# 8. 会话历史（内存版，可替换为 Redis/MySQL/PostgreSQL）
 store = {}
-
-
 def get_session_history(session_id: str):
-    """
-    根据 session_id 获取当前会话历史。
-
-    当前示例使用内存保存历史记录。
-    程序重启后，历史记录会丢失。
-    真实项目中可以替换为 Redis、MySQL、PostgreSQL 等。
-    """
-
     if session_id not in store:
         store[session_id] = InMemoryChatMessageHistory()
-
     return store[session_id]
 
-
 conversational_rag_chain = RunnableWithMessageHistory(
-    rag_chain,
-    get_session_history,
-    input_messages_key="input",
-    history_messages_key="chat_history",
-    output_messages_key="answer",
+    rag_chain, get_session_history,
+    input_messages_key="input", history_messages_key="chat_history", output_messages_key="answer",
 )
 
-# =========================
-# 9. 测试多轮问答
-# =========================
-
-session_config = {
-    "configurable": {
-        "session_id": "abc123"
-    }
-}
-
-resp1 = conversational_rag_chain.invoke(
-    {
-        "input": "What is Task Decomposition?"
-    },
-    config=session_config,
-)
-
-print("第一轮回答：")
-print(resp1["answer"])
-
-print("\n第一轮改写后的独立问题：")
-print(resp1["standalone_question"])
-
-print("\n第一轮检索到的资料数量：")
-print(len(resp1["context"]))
-
-print("-" * 60)
-
-resp2 = conversational_rag_chain.invoke(
-    {
-        "input": "What are common ways of doing it?"
-    },
-    config=session_config,
-)
-
-print("第二轮回答：")
-print(resp2["answer"])
-
-print("\n第二轮改写后的独立问题：")
-print(resp2["standalone_question"])
-
-print("\n第二轮检索到的资料数量：")
-print(len(resp2["context"]))
+# 9. 多轮问答测试
+session_config = {"configurable": {"session_id": "abc123"}}
+resp1 = conversational_rag_chain.invoke({"input": "What is Task Decomposition?"}, config=session_config)
+print(resp1["answer"], resp1["standalone_question"], len(resp1["context"]))
+resp2 = conversational_rag_chain.invoke({"input": "What are common ways of doing it?"}, config=session_config)
+print(resp2["answer"], resp2["standalone_question"])    # 第二轮问题会被结合历史改写
 ```
 
 ### 示例三（添加中文分词器、历史/上下文感知）
@@ -726,168 +479,63 @@ from langchain_core.documents import Document
 
 
 class JiebaChineseTextSplitter:
-    """
-    适合中文 RAG 的文本切分器。
+    """适合中文 RAG 的文本切分器：
+    1) 按中文标点切成句子；2) 句子组合成 chunk；3) overlap 保留相邻 chunk 的重叠上下文；
+    4) 可选 jieba 搜索引擎模式分词，供后续 BM25 / 关键词检索使用。"""
 
-    它不是把文档切成一个个词，而是：
-    1. 先按中文标点切成句子；
-    2. 再把句子组合成指定大小的 chunk；
-    3. 使用 chunk_overlap 保留相邻 chunk 的重叠上下文；
-    4. 可选使用 jieba 的搜索引擎模式生成分词信息，方便后续做 BM25 或关键词检索。
-    """
-
-    def __init__(
-        self,
-        chunk_size: int = 1000,
-        chunk_overlap: int = 200,
-        use_jieba_for_search: bool = True,
-    ):
+    def __init__(self, chunk_size: int = 1000, chunk_overlap: int = 200, use_jieba_for_search: bool = True):
         if chunk_overlap >= chunk_size:
             raise ValueError("chunk_overlap 必须小于 chunk_size")
-
         self.chunk_size = chunk_size
         self.chunk_overlap = chunk_overlap
         self.use_jieba_for_search = use_jieba_for_search
 
     def split_text(self, text: str) -> List[str]:
-        """
-        把一段中文文本切成多个 chunk。
-        """
-
         text = self._clean_text(text)
-
         if not text:
             return []
-
         sentences = self._split_to_sentences(text)
 
-        chunks = []
-        current_chunk = ""
-
+        chunks, current_chunk = [], ""
         for sentence in sentences:
             sentence = sentence.strip()
-
             if not sentence:
                 continue
-
-            # 如果单个句子已经超过 chunk_size，就强制切开
+            # 单句超过 chunk_size：先保存当前 chunk，再强制切开该句
             if len(sentence) > self.chunk_size:
                 if current_chunk:
                     chunks.append(current_chunk)
                     current_chunk = ""
-
                 chunks.extend(self._split_long_sentence(sentence))
                 continue
-
             # 当前 chunk 还能放下这个句子
             if len(current_chunk) + len(sentence) <= self.chunk_size:
                 current_chunk += sentence
             else:
-                # 当前 chunk 放不下了，先保存
+                # 放不下：保存当前 chunk，并从其末尾取 overlap 作为新 chunk 开头
                 if current_chunk:
                     chunks.append(current_chunk)
-
-                # 从上一个 chunk 末尾取 overlap，作为新 chunk 的开头
                 overlap_text = self._get_overlap_text(current_chunk)
                 current_chunk = overlap_text + sentence
 
         if current_chunk:
             chunks.append(current_chunk)
-
         return chunks
 
     def split_documents(self, documents: List[Document]) -> List[Document]:
-        """
-        兼容 LangChain 的 Document 切分方式。
-        """
-
+        """兼容 LangChain 的 Document 切分方式"""
         split_docs = []
-
         for doc_index, doc in enumerate(documents):
-            chunks = self.split_text(doc.page_content)
-
-            for chunk_index, chunk in enumerate(chunks):
+            for chunk_index, chunk in enumerate(self.split_text(doc.page_content)):
                 metadata = dict(doc.metadata)
                 metadata["doc_index"] = doc_index
                 metadata["chunk_id"] = chunk_index + 1
-
-                # 可选：保存 jieba 分词结果，后续可用于关键词检索/BM25
-                if self.use_jieba_for_search:
+                if self.use_jieba_for_search:   # 用于关键词检索 / BM25
                     metadata["jieba_keywords"] = " ".join(jieba.cut_for_search(chunk))
-
-                split_docs.append(
-                    Document(
-                        page_content=chunk,
-                        metadata=metadata,
-                    )
-                )
-
+                split_docs.append(Document(page_content=chunk, metadata=metadata))
         return split_docs
 
-    def _clean_text(self, text: str) -> str:
-        """
-        清理多余空白。
-        """
-
-        text = re.sub(r"\r\n", "\n", text)
-        text = re.sub(r"\n{3,}", "\n\n", text)
-        text = re.sub(r"[ \t]+", " ", text)
-
-        return text.strip()
-
-    def _split_to_sentences(self, text: str) -> List[str]:
-        """
-        按中文标点切成句子，同时保留标点。
-        """
-
-        # 按句号、问号、感叹号、分号、换行等切分
-        parts = re.split(r"([。！？；\n])", text)
-
-        sentences = []
-
-        for i in range(0, len(parts), 2):
-            sentence = parts[i]
-
-            if i + 1 < len(parts):
-                sentence += parts[i + 1]
-
-            sentence = sentence.strip()
-
-            if sentence:
-                sentences.append(sentence)
-
-        return sentences
-
-    def _split_long_sentence(self, sentence: str) -> List[str]:
-        """
-        如果某个句子本身太长，就按 chunk_size 强制切分。
-        """
-
-        chunks = []
-
-        start = 0
-        while start < len(sentence):
-            end = start + self.chunk_size
-            chunks.append(sentence[start:end])
-            start = end - self.chunk_overlap
-
-            if start < 0:
-                start = 0
-
-            if start >= len(sentence):
-                break
-
-        return chunks
-
-    def _get_overlap_text(self, text: str) -> str:
-        """
-        获取上一个 chunk 末尾的重叠内容。
-        """
-
-        if not text:
-            return ""
-
-        return text[-self.chunk_overlap:]
+    # 辅助方法（略）：_clean_text / _split_to_sentences / _split_long_sentence / _get_overlap_text
 ```
 
 4\.示例代码
@@ -899,7 +547,6 @@ from langchain_openai import OpenAIEmbeddings
 from langchain_chroma import Chroma
 from langchain_community.document_loaders import UnstructuredWordDocumentLoader
 from langchain_core.chat_history import InMemoryChatMessageHistory
-from langchain_core.output_parsers import StrOutputParser
 from langchain_core.prompts import ChatPromptTemplate, MessagesPlaceholder
 from langchain_core.runnables import RunnablePassthrough
 from langchain_core.runnables.history import RunnableWithMessageHistory
@@ -907,244 +554,59 @@ from langchain_core.runnables.history import RunnableWithMessageHistory
 from env_utils import OPENAI_API_KEY, OPENAI_BASE_URL
 from langchain_demo.my_llm import llm
 
-# =========================
-# 1. 准备 Embedding 模型
-# =========================
-openai_embedding = OpenAIEmbeddings(
-    model="text-embedding-3-large",
-    dimensions=2560,
-    api_key=OPENAI_API_KEY,
-    base_url=OPENAI_BASE_URL,
-)
+# 1. Embedding + 2. Chroma（法学知识库）
+openai_embedding = OpenAIEmbeddings(model="text-embedding-3-large", dimensions=2560,
+                                    api_key=OPENAI_API_KEY, base_url=OPENAI_BASE_URL)
+vector_store = Chroma(collection_name="law_rag_demo", embedding_function=openai_embedding,
+                      persist_directory="./chroma_db")
 
-# =========================
-# 2. 创建 Chroma 向量数据库
-# =========================
-vector_store = Chroma(
-    collection_name="law_rag_demo",
-    embedding_function=openai_embedding,
-    persist_directory="./chroma_db",
-)
-
-
-# =========================
-# 3. 构建向量数据库
-# =========================
+# 3. 建库：Word 文档 → jieba 中文切分 → 写入向量库（仅首次运行）
 def create_vector_db():
-    """
-    加载 Word 文档，使用 jieba 辅助中文切分器切分，
-    然后写入 Chroma 向量数据库。
-
-    注意：
-    这个函数一般只在第一次构建知识库时运行。
-    后续问答时不要重复运行，否则可能重复写入相同内容。
-    """
-
-    docs = UnstructuredWordDocumentLoader(
-        file_path="./assets/中华人民共和国刑法.docx",
-        mode="elements",
-    ).load()
-
-    print("原始 Document 数量：", len(docs))
-
-    text_splitter = JiebaChineseTextSplitter(
-        chunk_size=1000,
-        chunk_overlap=200,
-        use_jieba_for_search=True,
-    )
-
+    docs = UnstructuredWordDocumentLoader(file_path="./assets/中华人民共和国刑法.docx", mode="elements").load()
+    text_splitter = JiebaChineseTextSplitter(chunk_size=1000, chunk_overlap=200, use_jieba_for_search=True)
     splits = text_splitter.split_documents(docs)
-
-    print("切分后的 chunk 数量：", len(splits))
-
     for index, doc in enumerate(splits):
         doc.metadata["global_chunk_id"] = index + 1
         doc.metadata["source"] = "中华人民共和国刑法.docx"
-
-    ids = [f"law_chunk_{index + 1}" for index in range(len(splits))]
-
-    vector_store.add_documents(
-        documents=splits,
-        ids=ids,
-    )
-
-    print("向量数据库构建完成")
-
-
-# 第一次构建知识库时打开
+    vector_store.add_documents(documents=splits, ids=[f"law_chunk_{i+1}" for i in range(len(splits))])
 create_vector_db()
 
+# 4. Retriever
+retriever = vector_store.as_retriever(search_kwargs={"k": 4})
 
-# =========================
-# 4. 创建 Retriever
-# =========================
-retriever = vector_store.as_retriever(
-    search_kwargs={"k": 4}
-)
-
-
-# =========================
-# 5. 工具函数：格式化检索结果
-# =========================
+# 5. 格式化检索结果（带上 source 和 global_chunk_id）
 def format_docs(docs):
-    """
-    把 Retriever 检索到的 Document 列表拼接成字符串，
-    放入 Prompt 的 {context} 中。
-    """
-
-    formatted_docs = []
-
-    for index, doc in enumerate(docs, start=1):
-        source = doc.metadata.get("source", "未知来源")
-        chunk_id = doc.metadata.get("global_chunk_id", doc.metadata.get("chunk_id", "未知片段"))
-
-        formatted_docs.append(
-            f"【资料{index}】\n"
-            f"来源：{source}\n"
-            f"片段编号：{chunk_id}\n"
-            f"内容：{doc.page_content}"
-        )
-
-    return "\n\n".join(formatted_docs)
-
-
-# =========================
-# 6. 构建“问题上下文化”链
-# =========================
-contextualize_q_system_prompt = (
-    "给定聊天历史和最新的用户问题，"
-    "最新问题可能引用了聊天历史中的上下文。"
-    "请将最新问题改写成一个不依赖聊天历史也能理解的独立问题。"
-    "不要回答问题，只需要在必要时改写问题；"
-    "如果问题本身已经足够清楚，就保持原样。"
-)
-
-contextualize_q_prompt = ChatPromptTemplate.from_messages(
-    [
-        ("system", contextualize_q_system_prompt),
-        MessagesPlaceholder("chat_history"),
-        ("human", "{input}"),
-    ]
-)
-
-contextualize_question_chain = (
-        contextualize_q_prompt | llm | StrOutputParser()
-)
-
-# =========================
-# 7. 构建 RAG 回答链
-# =========================
-system_prompt = (
-    "你是一个严谨的问答助手。"
-    "请只根据下面检索到的上下文回答用户问题。"
-    "如果上下文中没有足够信息，请明确说明不知道，不要编造。"
-    "回答要简洁、客观。"
-    "\n\n"
-    "检索到的上下文如下："
-    "\n"
-    "{context}"
-)
-
-qa_prompt = ChatPromptTemplate.from_messages(
-    [
-        ("system", system_prompt),
-        MessagesPlaceholder("chat_history"),
-        ("human", "{input}"),
-    ]
-)
-
-rag_chain = (
-    RunnablePassthrough.assign(
-        # 第一步：根据聊天历史，把当前问题改写成独立问题
-        standalone_question=contextualize_question_chain
+    return "\n\n".join(
+        f"【资料{i}】\n来源：{d.metadata.get('source', '未知来源')}\n"
+        f"片段编号：{d.metadata.get('global_chunk_id', d.metadata.get('chunk_id', '未知片段'))}\n"
+        f"内容：{d.page_content}"
+        for i, d in enumerate(docs, start=1)
     )
-    .assign(
-        # 第二步：用独立问题去检索向量数据库
-        context=lambda x: retriever.invoke(x["standalone_question"])
-    )
-    .assign(
-        # 第三步：把检索结果填入 Prompt，并让 LLM 生成答案
-        answer=(
-                {
-                    "context": lambda x: format_docs(x["context"]),
-                    "chat_history": itemgetter("chat_history"),
-                    "input": itemgetter("input"),
-                } | qa_prompt | llm | StrOutputParser()
-        )
-    )
-)
 
-# =========================
-# 8. 添加会话历史
-# =========================
+# 6/7. 上下文改写链、QA Prompt、rag_chain 与示例二相同，此处省略
+#     区别仅在于 Prompt 用中文法律问答场景；RunnablePassthrough.assign 三连：
+#     standalone_question → context(retriever) → answer(qa_prompt | llm | StrOutputParser)
+
+# 8. 会话历史 + 包装成带历史的 Chain
 store = {}
-
-
 def get_session_history(session_id: str):
-    """
-    根据 session_id 获取当前会话历史。
-
-    当前示例使用内存保存历史记录。
-    程序重启后，历史记录会丢失。
-    生产环境可以替换为 Redis、MySQL、PostgreSQL 等。
-    """
-
     if session_id not in store:
         store[session_id] = InMemoryChatMessageHistory()
-
     return store[session_id]
 
-
 conversational_rag_chain = RunnableWithMessageHistory(
-    rag_chain,
-    get_session_history,
-    input_messages_key="input",
-    history_messages_key="chat_history",
-    output_messages_key="answer",
+    rag_chain, get_session_history,
+    input_messages_key="input", history_messages_key="chat_history", output_messages_key="answer",
 )
 
-# =========================
-# 9. 测试多轮问答
-# =========================
-session_config = {
-    "configurable": {
-        "session_id": "demo_user_001"
-    }
-}
+# 9. 多轮问答测试
+session_config = {"configurable": {"session_id": "demo_user_001"}}
+r1 = conversational_rag_chain.invoke(
+    {"input": "如果一个人被他人殴打后反击，法律上一般会如何判断？"}, config=session_config)
+print(r1["answer"], r1["standalone_question"], len(r1["context"]))
 
-response1 = conversational_rag_chain.invoke(
-    {
-        "input": "如果一个人被他人殴打后反击，法律上一般会如何判断？"
-    },
-    config=session_config,
-)
-
-print("第一轮回答：")
-print(response1["answer"])
-
-print("\n改写后的独立问题：")
-print(response1["standalone_question"])
-
-print("\n检索到的资料数量：")
-print(len(response1["context"]))
-
-print("-" * 60)
-
-response2 = conversational_rag_chain.invoke(
-    {
-        "input": "如果造成了严重后果呢？"
-    },
-    config=session_config,
-)
-
-print("第二轮回答：")
-print(response2["answer"])
-
-print("\n改写后的独立问题：")
-print(response2["standalone_question"])
-
-print("\n检索到的资料数量：")
-print(len(response2["context"]))
+r2 = conversational_rag_chain.invoke({"input": "如果造成了严重后果呢？"}, config=session_config)
+print(r2["answer"], r2["standalone_question"])   # “严重”结合历史被改写为完整问题
 ```
 
 
@@ -3448,90 +2910,36 @@ from langchain_openai import OpenAIEmbeddings
 
 from env_utils import OPENAI_API_KEY, OPENAI_BASE_URL
 
-# 1. 准备 Embedding 模型
-embeddings = OpenAIEmbeddings(
-    model="text-embedding-3-large",
-    dimensions=2560,  # 维度
-    api_key=OPENAI_API_KEY,
-    base_url=OPENAI_BASE_URL,
-)
-# 2. 准备文档
+embeddings = OpenAIEmbeddings(model="text-embedding-3-large", dimensions=2560,
+                              api_key=OPENAI_API_KEY, base_url=OPENAI_BASE_URL)
+
 documents = [
-    Document(page_content="LangChain 是一个用于构建大模型应用的开发框架。",
-             metadata={"source": "langchain"}),
-    Document(page_content="FAISS 是一个适合本地高性能向量检索的库。",
-             metadata={"source": "faiss"}),
-    Document(page_content="Chroma 是一个适合快速原型开发的开源向量数据库。",
-             metadata={"source": "chroma"}),
-    Document(page_content="Milvus 是一个面向大规模向量检索场景的向量数据库。",
-             metadata={"source": "milvus"}),
-    Document(page_content="RAG 的核心流程是先检索相关资料，再交给大模型生成答案。",
-             metadata={"source": "rag"}),
+    Document(page_content="LangChain 是一个用于构建大模型应用的开发框架。", metadata={"source": "langchain"}),
+    Document(page_content="FAISS 是一个适合本地高性能向量检索的库。", metadata={"source": "faiss"}),
+    Document(page_content="Chroma 是一个适合快速原型开发的开源向量数据库。", metadata={"source": "chroma"}),
+    # Milvus / RAG 等其他文档同理，略
 ]
 
-# 3. 创建 FAISS 向量库
-vector_store = FAISS.from_documents(
-    documents=documents,
-    embedding=embeddings
-)
+# 建库（自动向量化 + 存文档）
+vector_store = FAISS.from_documents(documents=documents, embedding=embeddings)
 
-# 4. 执行相似度检索
+# 相似度检索（返回 Document 列表）
 query = "哪个向量数据库适合本地快速检索？"
-
 results = vector_store.similarity_search(query, k=2)
 
-print("检索结果：")
-for doc in results:
-    print("内容：", doc.page_content)
-    print("元数据：", doc.metadata)
-    print("-" * 30)
-
-# 5. 带分数的检索
+# 带分数的检索（FAISS 分数越小越相似）
 results_with_score = vector_store.similarity_search_with_score(query, k=2)
-
-print("带分数的检索结果：")
 for doc, score in results_with_score:
-    print("分数：", score)
-    print("内容：", doc.page_content)
-    print("-" * 30)
+    print(score, doc.page_content)
 
-# 6. 保存到本地
+# 保存到本地 / 重新加载
 vector_store.save_local("./faiss_db")
-
-# 7. 重新加载
-loaded_vector_store = FAISS.load_local(
-    "faiss_db",
-    embeddings,
-    allow_dangerous_deserialization=True
-)
-
+loaded_vector_store = FAISS.load_local("faiss_db", embeddings, allow_dangerous_deserialization=True)
 new_results = loaded_vector_store.similarity_search("RAG 是什么？", k=2)
 
-print("重新加载后的检索结果：")
-for doc in new_results:
-    print(doc.page_content)
-
-# from langchain_community.vectorstores import FAISS
-# from langchain_community.docstore.in_memory import InMemoryDocstore
-# import faiss
-#
-# embedding_dim = 1536
-#
-# index = faiss.IndexFlatL2(embedding_dim)
-#
-# vector_store = FAISS(
-#     embedding_function=embeddings,
-#     index=index,
-#     docstore=InMemoryDocstore(),
-#     index_to_docstore_id={}
-# )
-#
-# documents = []
-#
-# vector_store.add_documents(documents) # 往空库里添加数据
-
-# FAISS.from_documents()  = 自动建库 + 自动向量化 + 自动存文档
-# FAISS()                 = 手动建空库，需要你自己准备底层结构
+# 对比：FAISS.from_documents() = 自动建库 + 自动向量化 + 自动存文档
+#       FAISS(embedding_function, index=faiss.IndexFlatL2(dim), docstore=InMemoryDocstore(), ...)
+#       = 手动建空库，再 add_documents()
 ```
 
 这里的 `allow_dangerous_deserialization=True` 是因为 FAISS 本地加载时会涉及反序列化。只加载你自己生成的索引文件，不要随便加载别人给你的未知索引文件。
@@ -3555,70 +2963,30 @@ from langchain_openai import OpenAIEmbeddings
 
 from env_utils import OPENAI_API_KEY, OPENAI_BASE_URL
 
-# 1. 准备 Embedding 模型
-embeddings = OpenAIEmbeddings(
-    model="text-embedding-3-large",
-    dimensions=2560,  # 维度
-    api_key=OPENAI_API_KEY,
-    base_url=OPENAI_BASE_URL,
-)
-
-# 2. 准备文档
+embeddings = OpenAIEmbeddings(model="text-embedding-3-large", dimensions=2560,
+                              api_key=OPENAI_API_KEY, base_url=OPENAI_BASE_URL)
 documents = [
-    Document(page_content="LangChain 是一个用于构建大模型应用的开发框架。",
-             metadata={"source": "langchain"}),
-    Document(page_content="FAISS 是一个适合本地高性能向量检索的库。",
-             metadata={"source": "faiss"}),
-    Document(page_content="Chroma 是一个适合快速原型开发的开源向量数据库。",
-             metadata={"source": "chroma"}),
-    Document(page_content="Milvus 是一个面向大规模向量检索场景的向量数据库。",
-             metadata={"source": "milvus"}),
-    Document(page_content="RAG 的核心流程是先检索相关资料，再交给大模型生成答案。",
-             metadata={"source": "rag"}),
+    Document(page_content="LangChain 是一个用于构建大模型应用的开发框架。", metadata={"source": "langchain"}),
+    Document(page_content="FAISS 是一个适合本地高性能向量检索的库。", metadata={"source": "faiss"}),
+    Document(page_content="Chroma 是一个适合快速原型开发的开源向量数据库。", metadata={"source": "chroma"}),
+    # 其余文档同理，略
 ]
 
-# 3. 创建 Chroma 向量库
-# persist_directory 表示把数据保存到本地目录
+# 创建 Chroma 向量库并持久化到本地目录
 vector_store = Chroma.from_documents(
-    documents=documents,
-    embedding=embeddings,
-    collection_name="demo_collection",
-    persist_directory="./chroma_db"
+    documents=documents, embedding=embeddings,
+    collection_name="demo_collection", persist_directory="./chroma_db",
 )
 
+# 相似度检索 / 带分数检索（Chroma 分数越小越相似）
+results = vector_store.similarity_search("哪个数据库适合快速做原型？", k=2)
+results_with_score = vector_store.similarity_search_with_score("哪个数据库适合快速做原型？", k=2)
 
-# 4. 执行相似度检索
-query = "哪个数据库适合快速做原型？"
-
-results = vector_store.similarity_search(query, k=2)
-
-print("检索结果：")
-for doc in results:
-    print("内容：", doc.page_content)
-    print("元数据：", doc.metadata)
-    print("-" * 30)
-
-# 5. 带分数的检索
-results_with_score = vector_store.similarity_search_with_score(query, k=2)
-
-print("带分数的检索结果：")
-for doc, score in results_with_score:
-    print("分数：", score)
-    print("内容：", doc.page_content)
-    print("-" * 30)
-
-# 6. 重新连接已经存在的 Chroma 数据库
+# 重新连接已存在的 Chroma 数据库（不重复写入）
 loaded_vector_store = Chroma(
-    collection_name="demo_collection",
-    embedding_function=embeddings,
-    persist_directory="./chroma_db"
+    collection_name="demo_collection", embedding_function=embeddings, persist_directory="./chroma_db",
 )
-
 new_results = loaded_vector_store.similarity_search("RAG 的流程是什么？", k=2)
-
-print("重新加载后的检索结果：")
-for doc in new_results:
-    print(doc.page_content)
 ```
 
 Chroma 这里主要演示“向量数据库持久化”的概念。运行后会在当前目录生成：
@@ -3660,66 +3028,34 @@ from langchain_milvus import Milvus
 from langchain_core.documents import Document
 from langchain_openai import OpenAIEmbeddings
 
-from env_utils import OPENAI_API_KEY,OPENAI_BASE_URL
+from env_utils import OPENAI_API_KEY, OPENAI_BASE_URL
 
-# 1. 准备 Embedding 模型
-embeddings = OpenAIEmbeddings(
-    model="text-embedding-3-large",
-    dimensions=2560,
-    api_key=OPENAI_API_KEY,
-    base_url=OPENAI_BASE_URL,
-)
-
-# 2. 准备文档
+embeddings = OpenAIEmbeddings(model="text-embedding-3-large", dimensions=2560,
+                              api_key=OPENAI_API_KEY, base_url=OPENAI_BASE_URL)
 documents = [
-    Document(page_content="LangChain 是一个用于构建大模型应用的开发框架。",metadata={"source": "langchain"}),
-    Document(page_content="FAISS 是一个适合本地高性能向量检索的库。",metadata={"source": "faiss"}),
-    Document(page_content="Chroma 是一个适合快速原型开发的开源向量数据库。",metadata={"source": "chroma"}),
-    Document(page_content="Milvus 是一个面向大规模向量检索场景的向量数据库。",metadata={"source": "milvus"}),
-    Document(page_content="RAG 的核心流程是先检索相关资料，再交给大模型生成答案。",metadata={"source": "rag"}),
+    Document(page_content="LangChain 是一个用于构建大模型应用的开发框架。", metadata={"source": "langchain"}),
+    Document(page_content="Milvus 是一个面向大规模向量检索场景的向量数据库。", metadata={"source": "milvus"}),
+    # 其余文档同理，略
 ]
 
-# 3. 使用 Milvus Docker部署方式
+# Milvus（Docker 部署）：连接参数 + drop_old 覆盖旧集合
 vector_store = Milvus.from_documents(
-    documents=documents,
-    embedding=embeddings,
+    documents=documents, embedding=embeddings,
     collection_name="demo_collection",
-    connection_args = {"uri": "http://192.168.8.128:19530"},
-    drop_old=True
+    connection_args={"uri": "http://192.168.8.128:19530"},
+    drop_old=True,
 )
 
-# 4. 执行相似度检索
 query = "哪个向量数据库适合大规模检索？"
+results = vector_store.similarity_search(query, k=2)              # 返回 Document 列表
+results_with_score = vector_store.similarity_search_with_score(query, k=2)   # (doc, score)
 
-results = vector_store.similarity_search(query, k=2)
-
-print("检索结果：")
-for doc in results:
-    print("内容：", doc.page_content)
-    print("元数据：", doc.metadata)
-    print("-" * 30)
-
-# 5. 带分数的检索
-results_with_score = vector_store.similarity_search_with_score(query, k=2)
-
-print("带分数的检索结果：")
-for doc, score in results_with_score:
-    print("分数：", score)
-    print("内容：", doc.page_content)
-    print("-" * 30)
-
-# 6. 重新连接已有 Milvus 数据库
+# 重新连接已有集合（不再写入）
 loaded_vector_store = Milvus(
-    embedding_function=embeddings,
-    collection_name="demo_collection",
-    connection_args = {"uri": "http://192.168.8.128:19530"},
+    embedding_function=embeddings, collection_name="demo_collection",
+    connection_args={"uri": "http://192.168.8.128:19530"},
 )
-
 new_results = loaded_vector_store.similarity_search("什么是向量数据库？", k=2)
-
-print("重新加载后的检索结果：")
-for doc in new_results:
-    print(doc.page_content)
 ```
 
 Attu是milvus数据库的可视化工具：https://zilliz\.com\.cn/attu
@@ -3768,61 +3104,27 @@ Attu是milvus数据库的可视化工具：https://zilliz\.com\.cn/attu
 
 ```Python
 from pymilvus import (
-    MilvusClient,
-    DataType,
-    Function,
-    FunctionType,
-    AnnSearchRequest,
-    WeightedRanker,
-    RRFRanker,
+    MilvusClient, DataType, Function, FunctionType,
+    AnnSearchRequest, WeightedRanker, RRFRanker,
 )
 
 URI = "http://localhost:19530"
 COLLECTION = "enterprise_kb"
-DIM = 1024  # 示例值：必须替换为实际嵌入模型的维度
+DIM = 1024  # 示例值：须替换为实际嵌入模型维度
 
 client = MilvusClient(uri=URI)
 
 # 1. 定义 Schema
 schema = client.create_schema(enable_dynamic_field=False)
+schema.add_field(field_name="id", datatype=DataType.INT64, is_primary=True, auto_id=True)
+schema.add_field(field_name="text", datatype=DataType.VARCHAR, max_length=8192, enable_analyzer=True)
+schema.add_field(field_name="source", datatype=DataType.VARCHAR, max_length=512)
+schema.add_field(field_name="department", datatype=DataType.VARCHAR, max_length=128)
+schema.add_field(field_name="publish_year", datatype=DataType.INT64)
+schema.add_field(field_name="dense", datatype=DataType.FLOAT_VECTOR, dim=DIM)
+schema.add_field(field_name="sparse", datatype=DataType.SPARSE_FLOAT_VECTOR)
 
-schema.add_field(
-    field_name="id",
-    datatype=DataType.INT64,
-    is_primary=True,
-    auto_id=True,
-)
-schema.add_field(
-    field_name="text",
-    datatype=DataType.VARCHAR,
-    max_length=8192,
-    enable_analyzer=True,
-)
-schema.add_field(
-    field_name="source",
-    datatype=DataType.VARCHAR,
-    max_length=512,
-)
-schema.add_field(
-    field_name="department",
-    datatype=DataType.VARCHAR,
-    max_length=128,
-)
-schema.add_field(
-    field_name="publish_year",
-    datatype=DataType.INT64,
-)
-schema.add_field(
-    field_name="dense",
-    datatype=DataType.FLOAT_VECTOR,
-    dim=DIM,
-)
-schema.add_field(
-    field_name="sparse",
-    datatype=DataType.SPARSE_FLOAT_VECTOR,
-)
-
-# 2. 声明内置 BM25 函数：text -> sparse
+# 2. 内置 BM25 函数：text -> sparse（自动生成稀疏向量）
 bm25_function = Function(
     name="text_bm25_embedding",
     input_field_names=["text"],
@@ -3831,29 +3133,16 @@ bm25_function = Function(
 )
 schema.add_function(bm25_function)
 
-# 3. 为稠密向量和稀疏向量分别创建索引
+# 3. 稠密 / 稀疏向量分别建索引
 index_params = client.prepare_index_params()
-
-index_params.add_index(
-    field_name="dense",
-    index_name="dense_index",
-    index_type="AUTOINDEX",
-    metric_type="COSINE",
-)
-index_params.add_index(
-    field_name="sparse",
-    index_name="sparse_index",
-    index_type="SPARSE_INVERTED_INDEX",
-    metric_type="BM25",
-    params={"inverted_index_algo": "DAAT_MAXSCORE"},
-)
+index_params.add_index(field_name="dense", index_name="dense_index",
+                       index_type="AUTOINDEX", metric_type="COSINE")
+index_params.add_index(field_name="sparse", index_name="sparse_index",
+                       index_type="SPARSE_INVERTED_INDEX", metric_type="BM25",
+                       params={"inverted_index_algo": "DAAT_MAXSCORE"})
 
 # 4. 创建 Collection
-client.create_collection(
-    collection_name=COLLECTION,
-    schema=schema,
-    index_params=index_params,
-)
+client.create_collection(collection_name=COLLECTION, schema=schema, index_params=index_params)
 ```
 
 关键点：

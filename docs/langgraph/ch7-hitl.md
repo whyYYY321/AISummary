@@ -113,7 +113,7 @@ if __name__ == "__main__":
 
 以上代码运行结果：
 
-![image.png](https://fynotefile.oss-cn-zhangjiakou.aliyuncs.com/fynote/fyfile/20/1787336302084/7f795ab2be2447af941af1fd6c005412.jpg)
+![image.png](/langgraph/images/ch7-hitl-01.jpg)
 
 以上代码注意如下几点：
 
@@ -164,122 +164,66 @@ while True 循环会一直转，直到某次运行 **stream.interrupted 为 Fals
 案例：一个"新用户登记"助手，需要多轮询问用户信息（姓名、年龄），每轮都实时流式显示 LLM 回复，等用户输入后再进入下一轮，直到收集完成。
 
 ```python
+"""多轮 interrupt 收集信息 + 条件边校验：姓名 → 年龄 → 确认（是/否/其他）"""
 from typing import Annotated
 import operator
-
 from langchain_core.messages import AIMessage
 from langgraph.checkpoint.memory import InMemorySaver
 from langgraph.graph import StateGraph, START, END, MessagesState
 from langgraph.types import interrupt, Command
 
 class State(MessagesState):
-    """状态：继承消息列表，额外增加已收集的用户信息条目与确认答案"""
-    info: Annotated[list[str], operator.add]
-    confirm_answer: str   # 最近一次确认输入（是/否/其它）
+    info: Annotated[list[str], operator.add]    # 已收集的用户信息
+    confirm_answer: str                         # 最近一次确认输入
 
 def ask_name(state: State) -> dict:
-    """节点一：问姓名，暂停，把收集结果写回状态"""
     name = interrupt("请输入您的姓名：")
     return {"info": [f"姓名={name}"], "messages": [AIMessage(content=f"好的，{name}！")]}
 
 def ask_age(state: State) -> dict:
-    """节点二：问年龄，暂停，把收集结果写回状态"""
     age = interrupt("请输入您的年龄：")
     return {"info": [f"年龄={age}"], "messages": [AIMessage(content=f"收到，{age} 岁。")]}
 
 def confirm(state: State) -> dict:
-    """节点：interrupt 一次收集确认输入，不判断合法性（判断交给条件边路由）"""
-    summary = "|".join(state["info"])
-    answer = interrupt({"question": "请确认以下信息是否正确？请回复[是/否]", "info": summary})
+    """interrupt 只收集输入，合法性判断交给条件边"""
+    answer = interrupt({"question": "请确认以下信息是否正确？请回复[是/否]", "info": "|".join(state["info"])})
     return {"confirm_answer": str(answer).strip()}
 
 def complete(state: State) -> dict:
-    """节点：确认通过，登记完成"""
-    summary = "|".join(state["info"])
-    return {"messages": [AIMessage(content=f"登记完成：{summary}，欢迎加入！")]}
+    return {"messages": [AIMessage(content=f"登记完成：{'|'.join(state['info'])}")]}
 
 def cancel(state: State) -> dict:
-    """节点：确认取消"""
     return {"messages": [AIMessage(content="好的，已取消登记。")]}
 
 def route_confirm(state: State) -> str:
-    """路由函数：根据确认输入分流 —— 是→完成 / 否→取消 / 其它→回跳重新确认"""
-    answer = state.get("confirm_answer", "")
-    if answer == "是":
-        return "complete"
-    if answer == "否":
-        return "cancel"
-    return "confirm"   # 非是/否：回跳 confirm 重新询问
+    return {"是": "complete", "否": "cancel"}.get(state.get("confirm_answer", ""), "confirm")
 
 builder = StateGraph(State)
-builder.add_node("ask_name", ask_name)
-builder.add_node("ask_age", ask_age)
-builder.add_node("confirm", confirm)
-builder.add_node("complete", complete)
-builder.add_node("cancel", cancel)
-
+for name, fn in [("ask_name", ask_name), ("ask_age", ask_age), ("confirm", confirm),
+                 ("complete", complete), ("cancel", cancel)]:
+    builder.add_node(name, fn)
 builder.add_edge(START, "ask_name")
 builder.add_edge("ask_name", "ask_age")
 builder.add_edge("ask_age", "confirm")
-builder.add_conditional_edges("confirm", route_confirm, {
-    "confirm": "confirm",
-    "complete": "complete",
-    "cancel": "cancel",
-})
+builder.add_conditional_edges("confirm", route_confirm, {"confirm": "confirm", "complete": "complete", "cancel": "cancel"})
 builder.add_edge("complete", END)
 builder.add_edge("cancel", END)
-
 graph = builder.compile(checkpointer=InMemorySaver())
-
-def get_user_input(interrupt_info) -> str:
-    """根据中断信息向用户提问并读取输入（通用：字符串/字典都行）"""
-    if isinstance(interrupt_info, str):
-        return input(f"\n[系统]: {interrupt_info}\n[用户]: ").strip()
-    # 字典场景：遍历所有键值对展示
-    show_info = "\n".join(f"{k}:{v}" for k, v in interrupt_info.items())
-    return input(f"\n[系统]: {show_info}\n[用户]: ").strip()
 
 if __name__ == "__main__":
     config = {"configurable": {"thread_id": "thread001"}}
-
-    stream_input: dict | Command = {
-        "messages": [{"role": "user", "content": "请帮我登记一下信息"}],
-        "info": [],
-        "confirm_answer": "",
-    }
-
+    stream_input = {"messages": [{"role": "user", "content": "请帮我登记一下信息"}]}
     while True:
-        # 1. 调用图，事件流驱动
         stream = graph.stream_events(stream_input, config=config, version="v3")
-
-        # 2. 流式显示 LLM 回复
-        print("【LLM】", end="", flush=True)
-        for message in stream.messages:
-            for token in message.text:
-                if token.strip():
-                    print(token, end="", flush=True)
-        print()
-
-        # 3. 图没有中断，完整跑完
         if not stream.interrupted:
-            final_state = stream.output
-            print(f"\n===== 最终输出：{final_state} =====")
-            break
-
-        # 4. 图中断，读取中断信息向用户提问
-        try:
-            user_response = get_user_input(stream.interrupts[0].value)
-        except (EOFError, KeyboardInterrupt):
-            print("\n[系统] 用户中断退出，会话结束")
-            break
-
-        # 5. 用用户输入作为 resume 继续
-        stream_input = Command(resume=user_response)
+            print(stream.output); break
+        info = stream.interrupts[0].value            # 字符串或字典
+        stream_input = Command(resume=input(f"[系统] {info}\n[用户]: ").strip())
 ```
 
 以上代码运行后结果如下：
 
-![image.png](https://fynotefile.oss-cn-zhangjiakou.aliyuncs.com/fynote/fyfile/20/1787336302084/a6a6826b2ad94646b8a13fda7509ea4a.jpg)
+![image.png](/langgraph/images/ch7-hitl-02.jpg)
 
 以上代码注意如下几点：
 
@@ -299,113 +243,59 @@ interrupt 解锁的**核心能力是"暂停并等待外部输入"**，据此可�
 案例：电商退款操作属于高风险动作，执行前必须暂停让人工审批。
 
 ```python
+"""审批（approve/reject）：interrupt 收集输入，条件边判断 是/否/其他"""
 from typing import TypedDict
-
 from langgraph.checkpoint.memory import InMemorySaver
 from langgraph.graph import StateGraph, START, END
 from langgraph.types import interrupt, Command
 
 class State(TypedDict):
-    """图状态：退款详情、处理结果、最近一次审批输入"""
     refund_detail: str
     status: str
     approval_answer: str
 
 def approval_node(state: State) -> dict:
-    """节点：interrupt 一次收集审批输入，不判断合法性（判断交给条件边路由）"""
-    decision = interrupt({
-        "question": "是否批准这笔退款？请回复[是/否]",
-        "detail": state["refund_detail"],
-    })
+    decision = interrupt({"question": "是否批准这笔退款？请回复[是/否]", "detail": state["refund_detail"]})
     return {"approval_answer": str(decision).strip()}
 
 def proceed_node(state: State) -> dict:
-    """节点：审批通过，执行退款"""
     return {"status": "已批准，退款已执行"}
 
 def cancel_node(state: State) -> dict:
-    """节点：审批拒绝，取消退款"""
     return {"status": "已拒绝，退款已取消"}
 
 def route_approval(state: State) -> str:
-    """路由函数：根据审批输入分流 —— 是→执行 / 否→取消 / 其它→回跳重新审批"""
     answer = state.get("approval_answer", "")
     if answer == "是":
         return "proceed"
     if answer == "否":
         return "cancel"
-    return "approval"   # 非是/否：回跳 approval 重新询问
+    return "approval"      # 其它输入 → 回跳重新审批
 
-# ============================================================
-# 构建图（带 Checkpointer）
-# ============================================================
 builder = StateGraph(State)
 builder.add_node("approval", approval_node)
 builder.add_node("proceed", proceed_node)
 builder.add_node("cancel", cancel_node)
-
 builder.add_edge(START, "approval")
-builder.add_conditional_edges("approval", route_approval, {
-    "approval": "approval",
-    "proceed": "proceed",
-    "cancel": "cancel",
-})
+builder.add_conditional_edges("approval", route_approval,
+                              {"approval": "approval", "proceed": "proceed", "cancel": "cancel"})
 builder.add_edge("proceed", END)
 builder.add_edge("cancel", END)
-
 graph = builder.compile(checkpointer=InMemorySaver())
-
-def get_user_input(interrupt_info) -> str:
-    """根据中断信息向用户提问并读取输入（通用：字符串/字典都行）"""
-    if isinstance(interrupt_info, str):
-        return input(f"\n[系统]: {interrupt_info}\n[用户]: ").strip()
-
-    # 字典场景：遍历所有键值对展示，原样返回输入
-    show_info = "\n".join(f"{k}:{v}" for k, v in interrupt_info.items())
-    return input(f"\n[系统]: {show_info}\n[用户]: ").strip()
 
 if __name__ == "__main__":
     config = {"configurable": {"thread_id": "thread001"}}
-
-    # 输入退款详情
-    stream_input: dict | Command = {
-        "refund_detail": "退款 500 元至订单 ORD001",
-        "status": "",
-        "approval_answer": "",
-    }
-
+    stream_input = {"refund_detail": "退款 500 元至订单 ORD001", "status": "", "approval_answer": ""}
     while True:
-        # 1. 调用图，事件流驱动
         stream = graph.stream_events(stream_input, config=config, version="v3")
-
-        # 2. 流式显示回复（本图无 LLM 节点，仅保证事件流模式可用）
-        print("【LLM】", end="", flush=True)
-        for message in stream.messages:
-            for token in message.text:
-                if token.strip():
-                    print(token, end="", flush=True)
-        print()
-
-        # 3. 图没有中断，完整跑完
         if not stream.interrupted:
-            final_state = stream.output
-            print(f"\n===== 最终状态：{final_state} =====")
-            break
-
-        # 4. 图中断，读取中断信息向用户提问
-        try:
-            user_response = get_user_input(stream.interrupts[0].value)
-        except (EOFError, KeyboardInterrupt):
-            print("\n[系统] 用户中断退出，会话结束")
-            break
-
-        # 5. 用户输入作为 resume 继续，进入下一轮
-        stream_input = Command(resume=user_response)
+            print(stream.output); break
+        stream_input = Command(resume=input(f"[系统] {stream.interrupts[0].value}\n[用户]: ").strip())
 ```
 
 以上代码运行后直接输入“是/否”，可以进行对话操作。
 
-![image.png](https://fynotefile.oss-cn-zhangjiakou.aliyuncs.com/fynote/fyfile/20/1787336302084/0810e4f584124e7b86f408cb1f7abbc2.jpg)
+![image.png](/langgraph/images/ch7-hitl-03.jpg)
 
 ### **7.4.2. 审核并编辑内容**
 
@@ -414,119 +304,70 @@ if __name__ == "__main__":
 案例：客服回复由 LLM 生成草稿后，需人工审核修改才能发出。
 
 ```python
+"""审核并编辑内容：LLM 生成草稿 → interrupt 等待审核 → 通过/改稿/空输入重审"""
 from typing import TypedDict
-
 from langgraph.checkpoint.memory import InMemorySaver
 from langgraph.graph import StateGraph, START, END
 from langgraph.types import interrupt, Command
-
 from init_llm import deepseek_llm_flash
 
 class State(TypedDict):
-    """图状态：用户问题、最终回复文案、最近一次审核输入"""
     question: str
     reply: str
     review_input: str
 
 def generate_reply(state: State) -> dict:
-    """节点一：LLM 生成回复草稿"""
+    """LLM 生成回复草稿"""
     response = deepseek_llm_flash.invoke(
-        [{"role": "user", "content": f"你是客服，用户问：{state['question']}，写一句礼貌的回复，不要让用户选择。"}]
-    )
+        [{"role": "user", "content": f"你是客服，用户问：{state['question']}，写一句礼貌的回复。"}])
     return {"reply": response.content[0]["text"]}
 
 def review_reply(state: State) -> dict:
-    """节点二：interrupt 一次收集审核输入，不判断合法性（判断交给条件边路由）"""
-    edited = interrupt({
-        "question": "请审核并修改以下回复：\n- 输入[通过] = 原样采用\n- 输入修改后的完整文案 = 采用新文案\n- 空输入 = 重新询问",
-        "待审核草稿": state["reply"],
-    })
+    """interrupt 收集审核输入：通过 / 修改后的完整文案 / 空（重审）"""
+    edited = interrupt({"question": "请审核回复：输入[通过]采用原稿，或输入修改后的完整文案，空输入重新询问",
+                        "待审核草稿": state["reply"]})
     return {"review_input": edited.strip()}
 
 def apply_original(state: State) -> dict:
-    """节点：审核员输入[通过]，原样采用草稿"""
     return {"review_input": ""}
 
 def apply_edited(state: State) -> dict:
-    """节点：审核员给了新文案，采用新文案（从 review_input 读取）"""
     return {"reply": state["review_input"], "review_input": ""}
 
 def route_review(state: State) -> str:
-    """路由函数：审核输入分流 —— 通过→原稿 / 非空→新文案 / 空→回跳重新审核"""
     edited = state.get("review_input", "")
     if edited == "通过":
         return "apply_original"
     if edited:
         return "apply_edited"
-    return "review_reply"   # 空输入：回跳 review_reply 重新询问
+    return "review_reply"      # 空输入 → 重新审核
 
-# ============================================================
-# 构建图（带 Checkpointer）
-# ============================================================
 builder = StateGraph(State)
-builder.add_node("generate_reply", generate_reply)
-builder.add_node("review_reply", review_reply)
-builder.add_node("apply_original", apply_original)
-builder.add_node("apply_edited", apply_edited)
-
+for name, fn in [("generate_reply", generate_reply), ("review_reply", review_reply),
+                 ("apply_original", apply_original), ("apply_edited", apply_edited)]:
+    builder.add_node(name, fn)
 builder.add_edge(START, "generate_reply")
 builder.add_edge("generate_reply", "review_reply")
-builder.add_conditional_edges("review_reply", route_review, {
-    "review_reply": "review_reply",
-    "apply_original": "apply_original",
-    "apply_edited": "apply_edited",
-})
+builder.add_conditional_edges("review_reply", route_review,
+                              {"review_reply": "review_reply", "apply_original": "apply_original",
+                               "apply_edited": "apply_edited"})
 builder.add_edge("apply_original", END)
 builder.add_edge("apply_edited", END)
-
 graph = builder.compile(checkpointer=InMemorySaver())
-
-def get_user_input(interrupt_info) -> str:
-    """根据中断信息向用户提问并读取输入（通用：字符串/字典都行）"""
-    if isinstance(interrupt_info, str):
-        return input(f"\n[系统]: {interrupt_info}\n[用户]: ").strip()
-
-    # 字典场景：遍历所有键值对展示，原样返回输入
-    show_info = "\n".join(f"{k}:{v}" for k, v in interrupt_info.items())
-    return input(f"\n[系统]: {show_info}\n[用户]: ").strip()
 
 if __name__ == "__main__":
     config = {"configurable": {"thread_id": "review-hitl-1"}}
-
-    stream_input: dict | Command = {"question": "我的订单三天没发货了", "reply": "", "review_input": ""}
-
+    stream_input = {"question": "我的订单三天没发货了", "reply": "", "review_input": ""}
     while True:
-        # 1. 调用图，事件流驱动
         stream = graph.stream_events(stream_input, config=config, version="v3")
-
-        # 2. 流式显示 LLM 回复
-        print("【LLM】", end="", flush=True)
-        for message in stream.messages:
-            for token in message.text:
-                if token.strip():
-                    print(token, end="", flush=True)
-        print()
-
-        # 3. 图没有中断，完整跑完
         if not stream.interrupted:
-            final_state = stream.output
-            print(f"\n===== 最终回复：{final_state} =====")
-            break
-
-        # 4. 图中断，读取中断信息向用户提问
-        try:
-            user_response = get_user_input(stream.interrupts[0].value)
-        except (EOFError, KeyboardInterrupt):
-            print("\n[系统] 用户中断退出，会话结束")
-            break
-
-        # 5. 用户输入作为 resume 继续，进入下一轮
-        stream_input = Command(resume=user_response)
+            print(stream.output); break
+        stream_input = Command(resume=input(f"[系统] {stream.interrupts[0].value}\n[审核员]: ").strip())
 ```
 
 以上代码运行后，输入随意的内容作为新的回复内容。
 
-![image.png](https://fynotefile.oss-cn-zhangjiakou.aliyuncs.com/fynote/fyfile/20/1787336302084/b9dbbcb5c7a64547a527f36a7cf1d890.jpg)
+![image.png](/langgraph/images/ch7-hitl-04.jpg)
 
 ### **7.4.3. 校验人工输入**
 
@@ -625,7 +466,7 @@ if __name__ == "__main__":
 
 以上代码运行后，对每部分进行中断输入对应信息得到如下：
 
-![image.png](https://fynotefile.oss-cn-zhangjiakou.aliyuncs.com/fynote/fyfile/20/1787336302084/bc1601bd030f4830bf4fcc62d30c8c0b.jpg)
+![image.png](/langgraph/images/ch7-hitl-05.jpg)
 
 以上代码注意如下几点：
 
@@ -642,118 +483,58 @@ interrupt() 不仅能放在图节点里，还能直接放进 **@tool 装饰的�
 案例：发送邮件前需人工审批。
 
 ```python
+"""工具内中断：在 @tool 函数体内调用 interrupt()，工具执行到一半暂停等待审批"""
 from langchain_core.tools import tool
 from langgraph.checkpoint.memory import InMemorySaver
 from langgraph.graph import StateGraph, START, END, MessagesState
 from langgraph.prebuilt import ToolNode
 from langgraph.types import interrupt, Command
+from init_llm import deepseek_llm_flash
 
-from init_llm import deepseek_llm_flash  # noqa: E402
-
-# ============================================================
-# 工具：发送邮件（内含 interrupt）
-# ============================================================
 @tool
 def send_email(to: str, subject: str, body: str) -> str:
     """发送邮件给收件人。当用户要发送邮件时使用。"""
-    # 暂停，把邮件详情抛给审批人；恢复后 response 是审批人的决策
+    # 暂停：把审批信息抛给人工；恢复后 response 是审批人的输入
     response = interrupt({
-        "action": "send_email",
-        "发送收件人": to,
-        "邮件主题": subject,
-        "邮件内容": body,
+        "action": "send_email", "收件人": to, "主题": subject, "内容": body,
         "question": "请审批发送这封邮件：[approve] 发送 / [其它任意内容] 取消",
     })
-
     if response == "approve":
-        # 审批通过，模拟发送邮件
-        print(f"[send_email] 已发送 → 收件人={to} 主题={subject} 正文={body}")
+        print(f"[send_email] 已发送 → {to} / {subject}")
         return f"邮件已发送给 {to}（主题：{subject}）"
-
-    # 审批拒绝
     return "邮件已取消发送"
 
-# ============================================================
-# 绑定工具的大模型
-# ============================================================
 tools = [send_email]
 model = deepseek_llm_flash.bind_tools(tools)
 
-# ============================================================
-# 定义节点
-# ============================================================
 def agent(state: MessagesState) -> dict:
-    """Agent 节点：LLM 决定调用工具还是直接回答"""
+    """LLM 决定调用工具还是直接回答"""
     return {"messages": [model.invoke(state["messages"])]}
 
 def should_continue(state: MessagesState):
-    """路由函数：最后一条消息含 tool_calls 则进 tools，否则结束"""
-    last_message = state["messages"][-1]
-    if last_message.tool_calls:
-        return "tools"
-    return END
+    return "tools" if state["messages"][-1].tool_calls else END
 
-# ============================================================
-# 构建图（带 Checkpointer）
-# ============================================================
 builder = StateGraph(MessagesState)
 builder.add_node("agent", agent)
 builder.add_node("tools", ToolNode(tools))
-
 builder.add_edge(START, "agent")
 builder.add_conditional_edges("agent", should_continue, ["tools", END])
 builder.add_edge("tools", "agent")
-
 graph = builder.compile(checkpointer=InMemorySaver())
-
-def get_user_input(interrupt_info):
-    """根据中断信息向用户提问并读取输入（通用：字符串/字典都行）"""
-    if isinstance(interrupt_info, str):
-        return input(f"\n[系统]: {interrupt_info}\n[用户]: ").strip()
-
-    # 字典场景：遍历所有键值对展示，原样返回输入
-    show_info = "\n".join(f"{k}:{v}" for k, v in interrupt_info.items())
-    return input(f"\n[系统]: {show_info}\n[用户]: ").strip()
 
 if __name__ == "__main__":
     config = {"configurable": {"thread_id": "thread001"}}
-
-    stream_input: dict | Command = {
-        "messages": [{"role": "user", "content": "请给 alice@example.com 发送一封邮件，主题是'项目会议'，内容是'明天下午3点开会'"}]
-    }
-
+    stream_input = {"messages": [{"role": "user", "content": "给 alice@example.com 发邮件，主题'项目会议'，内容'明天下午3点开会'"}]}
     while True:
-        # 1. 调用图，事件流驱动
         stream = graph.stream_events(stream_input, config=config, version="v3")
-
-        # 2. 流式显示 LLM 回复
-        print("【LLM】", end="", flush=True)
-        for message in stream.messages:
-            for token in message.text:
-                if token.strip():
-                    print(token, end="", flush=True)
-        print()
-
-        # 3. 图没有中断，完整跑完
         if not stream.interrupted:
-            final_state = stream.output
-            print(f"\n===== 最终回复：{final_state['messages'][-1].content} =====")
-            break
-
-        # 4. 图中断，读取中断信息向用户提问
-        try:
-            user_response = get_user_input(stream.interrupts[0].value)
-        except (EOFError, KeyboardInterrupt):
-            print("\n[系统] 用户中断退出，会话结束")
-            break
-
-        # 5. 用户输入作为 resume 继续，进入下一轮
-        stream_input = Command(resume=user_response)
+            print(stream.output["messages"][-1].content); break
+        stream_input = Command(resume=input(f"[系统] {stream.interrupts[0].value}\n[审批人]: ").strip())
 ```
 
 以上代码后，输入“approve”，运行结果如下：
 
-![image.png](https://fynotefile.oss-cn-zhangjiakou.aliyuncs.com/fynote/fyfile/20/1787336302084/b2cccc9799074a9a82e8c8f8b3464ef9.jpg)
+![image.png](/langgraph/images/ch7-hitl-06.jpg)
 
 ## 7.5. **interrupt使用规则**
 

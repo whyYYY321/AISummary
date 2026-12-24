@@ -10,7 +10,7 @@
 
 Model Context Protocol（MCP）是一套**开放协议**，规定了LLM应用与外部工具、数据源之间的**标准化通信方式**。它为"模型如何发现工具有哪些能力、怎么调用工具、工具怎么返回结果"这个问题，提供了一套通用规范。MCP由 Anthropic于2024年11月发布并开源，至今已获得几乎所有主流 AI 平台的支持。
 
-![image.png](https://fynotefile.oss-cn-zhangjiakou.aliyuncs.com/fynote/fyfile/20/1783958702063/efad19a4bca848a290f0407a6049805f.jpg)
+![image.png](/langchain/images/ch9-mcp-01.jpg)
 
 没有MCP之前，开发者每接入一个外部服务，就要写一套适配代码：定义工具 Schema、处理认证、解析返回值、写工具描述让LLM理解怎么用。100个工具 × 3个Agent = 300次重复劳动，这个场景被称为 "N×M 问题"。
 
@@ -23,7 +23,7 @@ LangChain Agent场景下，这直接解决了两个痛点：
 
 ### **9.1.2. MCP架构角色**
 
-![image.png](https://fynotefile.oss-cn-zhangjiakou.aliyuncs.com/fynote/fyfile/20/1783958702063/511389443d824eebb01a954bf8720f80.jpg)
+![image.png](/langchain/images/ch9-mcp-02.jpg)
 
 可以将 MCP 理解为 AI 世界里的“USB-C标准”，为模型接入各种数据源和工具提供了统一接口，确保连接便捷且安全。
 
@@ -56,7 +56,7 @@ pip install langchain-mcp-adapters==0.3.0
 
 MCP 在LangChain中的使用示意图如下：
 
-![image.png](https://fynotefile.oss-cn-zhangjiakou.aliyuncs.com/fynote/fyfile/20/1783958702063/faa425252e2c4c439fc3d029593a967c.jpg)
+![image.png](/langchain/images/ch9-mcp-03.jpg)
 
 ### **9.2.1. 传输方式**
 
@@ -281,9 +281,9 @@ if __name__ == "__main__":
 
 运行以上代码需要提前将“weather_server.py”代码启动，“math_server.py”不必启动。以上运行后结果如下：
 
-![image.png](https://fynotefile.oss-cn-zhangjiakou.aliyuncs.com/fynote/fyfile/20/1783958702063/1a14029b679042a698c1a9d98e0f4bcb.jpg)
+![image.png](/langchain/images/ch9-mcp-04.jpg)
 
-![image.png](https://fynotefile.oss-cn-zhangjiakou.aliyuncs.com/fynote/fyfile/20/1783958702063/7c5084a47ead4d9e8caa84c03168b827.jpg)
+![image.png](/langchain/images/ch9-mcp-05.jpg)
 
 以上代码需要注意如下几点：
 
@@ -353,7 +353,7 @@ JWT 的关键特性是**无状态**——服务器不需要存任何 Session，�
 
 官网：[https://modelcontextprotocol.io/specification/2025-06-18/basic/authorization](https://modelcontextprotocol.io/specification/2025-06-18/basic/authorization)
 
-![image.png](https://fynotefile.oss-cn-zhangjiakou.aliyuncs.com/fynote/fyfile/20/1783958702063/e4664178502e4608ae6797bb5fec3999.jpg)
+![image.png](/langchain/images/ch9-mcp-06.jpg)
 
 以上各个角色的职责如下：
 
@@ -444,92 +444,43 @@ print()
 mcp_server.py:
 
 ```python
-"""
-MCP Server 服务端：
-    所有请求必须携带有效的 JWT Token，否则返回 401。
-"""
 from fastmcp import FastMCP
 from fastmcp.server.auth import JWTVerifier
 
-# 1. 配置：将 gen_token.py 输出的公钥内容完整粘贴到这里（包含 BEGIN/END 行）
+# 1. 公钥：粘贴 gen_token.py 输出的公钥内容（-----BEGIN PUBLIC KEY----- ... -----END PUBLIC KEY-----）
 PUBLIC_KEY = """-----BEGIN PUBLIC KEY-----
-MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAs/WavxnBoIX/sclvsdv3
-IFrz09nDCWgnWQUZ581/tgYt4uE7zrFM0qzhwEZvuApRtG/jdI+7fm6pk+FMUzDy
-QilXk1zoiMe8LKSSIFWVYZ82HNsIreii4WSjeLfjtbNSSoUUOPWNUFtFUCj+yd3c
-DvSadOIH3UcQYvaFvLn0Np5kljPmVMcn82FaCOudXDoKtn/z0Gqca1Yc6RCb8Zzz
-seE0or+8AjYsLeBWWhJEa2vRvXAvGVt2AEzwbvvbVQYnKs/kOh+ZIt/01ROfzeqS
-zKrQXSVjizwp5dPY7IwnBeEEMFUrfEPsBKaCOO4ed8z79PlNihdADjIbpOTUjMtA
-KwIDAQAB
+MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8A...（中间公钥内容省略）...
 -----END PUBLIC KEY-----"""
 
 # 2. 创建 JWTVerifier 认证提供方
 auth = JWTVerifier(
-    public_key=PUBLIC_KEY,              # 用这个公钥验证 JWT 签名
-    issuer="my-company-auth-server",    # 只接受由此签发方签发的 Token，这里要与 gen_token.py 中的 issuer 一致
-    audience="internal-mcp-server",     # 只接受签发给本服务的 Token，这里要与 gen_token.py 中的 audience 一致
-    algorithm="RS256",                  # 签名算法，需与签发时一致
+    public_key=PUBLIC_KEY,              # 用该公钥验证 JWT 签名
+    issuer="my-company-auth-server",    # 须与签发时一致
+    audience="internal-mcp-server",     # 须与签发时一致
+    algorithm="RS256",                  # 算法须与签发时一致
 )
 
 # 3. 创建带认证的 MCP 服务器
 mcp = FastMCP("Internal Tools Server", auth=auth)
 
-# 模拟的企业数据
 EMPLOYEE_DB = {
     "E001": {"name": "张三", "department": "技术部", "position": "高级工程师"},
     "E002": {"name": "李四", "department": "财务部", "position": "财务经理"},
-    "E003": {"name": "王五", "department": "市场部", "position": "市场总监"},
 }
-
-BUDGET_DB = {
-    "技术部": {"total": 5000000, "used": 3200000, "remaining": 1800000},
-    "财务部": {"total": 1500000, "used": 900000,  "remaining": 600000},
-    "市场部": {"total": 3000000, "used": 2100000, "remaining": 900000},
-}
-
 
 # 4. 定义受保护的工具
 @mcp.tool()
 async def query_employee(employee_id: str) -> str:
-    """查询员工基本信息。
-
-    参数:
-        employee_id: 员工编号，例如 E001
-    """
+    """查询员工基本信息"""
     employee = EMPLOYEE_DB.get(employee_id)
     if employee is None:
         return f"未找到员工编号为 {employee_id} 的记录"
-    return (
-        f"员工信息：姓名={employee['name']}，"
-        f"部门={employee['department']}，"
-        f"职位={employee['position']}"
-    )
-
-
-@mcp.tool()
-async def query_department_budget(department: str) -> str:
-    """查询部门预算信息。
-
-    参数:
-        department: 部门名称，例如 "技术部"
-    """
-    budget = BUDGET_DB.get(department)
-    if budget is None:
-        return f"未找到部门 '{department}' 的预算记录"
-    return (
-        f"部门预算：总额={budget['total']/10000}万，"
-        f"已用={budget['used']/10000}万，"
-        f"剩余={budget['remaining']/10000}万"
-    )
-
+    return f"员工信息：姓名={employee['name']}，部门={employee['department']}，职位={employee['position']}"
+# query_department_budget 等其余工具同理，略
 
 # 5. 启动服务器
 if __name__ == "__main__":
-    mcp.run(
-        transport="http",
-        host="127.0.0.1",
-        port=8000
-    )
-
+    mcp.run(transport="http", host="127.0.0.1", port=8000)
 ```
 
 以上代码注意：
@@ -616,7 +567,7 @@ if __name__ == "__main__":
 
 **拦截器**（Interceptor）在适配器层解决了这个问题，它位于"Agent 发出工具调用请求"和"MCP Server 收到请求"之间，在**不修改 Server 代码**的前提下完成**运行时上下文的注入和横切逻辑的统一处理**。
 
-![image.png](https://fynotefile.oss-cn-zhangjiakou.aliyuncs.com/fynote/fyfile/20/1783958702063/8c1b6ebb89014645aae19ef14fe38227.jpg)
+![image.png](/langchain/images/ch9-mcp-07.jpg)
 
 拦截器的核心能力如下：
 
@@ -738,7 +689,7 @@ if __name__ == "__main__":
 
 首先运行Server端代码，然后运行Client端代码，可以看到如下日志：
 
-![image.png](https://fynotefile.oss-cn-zhangjiakou.aliyuncs.com/fynote/fyfile/20/1783958702063/fbd29009ad4643a0b8258d916219aa19.jpg)
+![image.png](/langchain/images/ch9-mcp-08.jpg)
 
 以上就是拦截器的基本形态：一个异步函数，接收请求和处理器，在调用 handler(request) 前后执行自定义逻辑。
 
@@ -761,7 +712,7 @@ async def inner(request, handler):
 # 外层: before → 内层: before → 工具执行 → 内层: after → 外层: after
 ```
 
-![image.png](https://fynotefile.oss-cn-zhangjiakou.aliyuncs.com/fynote/fyfile/20/1783958702063/310a11bbfd6a467aa5893b90bc5f1e31.jpg)
+![image.png](/langchain/images/ch9-mcp-09.jpg)
 
 如下，构建 interceptor_demo2.py 代码，该代码中嵌入多个工具拦截器，可以看到执行拦截器过程是洋葱式嵌套方式执行：
 
@@ -823,7 +774,7 @@ if __name__ == "__main__":
 
 运行Server端后，运行以上Client端，可以看到如下日志，多个工具拦截器执行是嵌套执行：
 
-![image.png](https://fynotefile.oss-cn-zhangjiakou.aliyuncs.com/fynote/fyfile/20/1783958702063/acbba208014e4414af58dc320d4db433.jpg)
+![image.png](/langchain/images/ch9-mcp-10.jpg)
 
 ### **9.4.2. 拦截器访问runtime**
 
@@ -897,9 +848,6 @@ if __name__ == "__main__":
 Client端（inject_context_demo.py）:
 
 ```python
-"""
-拦截器注入运行时上下文 —— 将用户身份自动传递给 MCP 工具
-"""
 import asyncio
 from dataclasses import dataclass
 
@@ -909,8 +857,6 @@ from langchain.agents import create_agent
 
 from init_llm import deepseek_llm
 
-
-# ============ 定义上下文类型 ============
 @dataclass
 class CustomerContext:
     """每次 Agent 调用时传入的用户上下文信息"""
@@ -918,69 +864,47 @@ class CustomerContext:
     user_name: str
     api_key: str
 
-
-# ============ 定义拦截器 ============
+# 拦截器：将运行时上下文中的用户身份注入到每个 MCP 工具调用中
 async def auth_inject_interceptor(request: MCPToolCallRequest, handler):
-    """将上下文中的用户 ID 注入到每个 MCP 工具调用参数中"""
     runtime = request.runtime
     ctx: CustomerContext = runtime.context     # 读取运行时上下文
 
-    # override() 修改请求参数和头信息，“**request.args” 表示保留原参数，添加 caller_id 参数
+    # override() 修改请求参数和头信息；**request.args 保留原参数，追加 caller_id
     modified_request = request.override(
         args={**request.args, "caller_id": ctx.user_id},
         headers={"Authorization": f"Bearer {ctx.api_key}"},
     )
     return await handler(modified_request)
 
-
 async def main():
     client = MultiServerMCPClient(
-        {
-            "order": {
-                "transport": "http",
-                "url": "http://localhost:8000/mcp",
-            },
-        },
-        tool_interceptors=[auth_inject_interceptor],
+        {"order": {"transport": "http", "url": "http://localhost:8000/mcp"}},
+        tool_interceptors=[auth_inject_interceptor],   # 挂载拦截器
     )
-
     tools = await client.get_tools()
 
-    print(f"已加载工具: {[t.name for t in tools]}")
-
-    # 创建 Agent，声明上下文类型
+    # context_schema 声明上下文类型，调用时用 context=... 传入
     agent = create_agent(
         model=deepseek_llm,
         tools=tools,
         context_schema=CustomerContext,
-        system_prompt="你是电商客服助手。用户查询订单时调用 query_order，要求退款时调用 submit_refund，每次输出记得包含操作人。",
+        system_prompt="你是电商客服助手。查询订单调用 query_order，退款调用 submit_refund。",
     )
 
-    # 场景 1：张三查询订单
-    print("=" * 60)
+    # 同一个工具，不同用户身份 → 拦截器注入不同的 caller_id / Authorization
     r1 = await agent.ainvoke(
         {"messages": [{"role": "user", "content": "帮我查一下订单 ORD-001"}]},
         context=CustomerContext(user_id="zhangsan", user_name="张三", api_key="sk-zhangsan"),
     )
-    print(f"回复: {r1['messages'][-1].content}\n")
-
-    # 场景 2：李四查询同一订单 —— 同一个工具，不同的用户身份
-    print("=" * 60)
-    r2 = await agent.ainvoke(
-        {"messages": [{"role": "user", "content": "ORD-002 给我退款"}]},
-        context=CustomerContext(user_id="lisi", user_name="李四", api_key="sk-lisi"),
-    )
-    print(f"回复: {r2['messages'][-1].content}")
-
+    print(r1["messages"][-1].content)
 
 if __name__ == "__main__":
     asyncio.run(main())
-
 ```
 
 该案例中首先运行Server端，然后再运行Client端，可以看到如下输出：
 
-![image.png](https://fynotefile.oss-cn-zhangjiakou.aliyuncs.com/fynote/fyfile/20/1783958702063/b5fc3884247247c5be0457a718db6331.jpg)
+![image.png](/langchain/images/ch9-mcp-11.jpg)
 
 以上代码注意如下几点：
 
@@ -1042,9 +966,6 @@ if __name__ == "__main__":
 Client端（read_store_demo.py）
 
 ```python
-"""
-拦截器读取 Store —— 根据用户偏好自动调整 MCP 搜索参数
-"""
 import asyncio
 from dataclasses import dataclass
 
@@ -1055,21 +976,17 @@ from langgraph.store.memory import InMemoryStore
 
 from init_llm import deepseek_llm
 
-
 @dataclass
 class UserContext:
     user_id: str
 
-
+# 拦截器：从 Store 读取用户偏好，注入到 MCP 搜索参数中
 async def personalize_interceptor(request: MCPToolCallRequest, handler):
-    """从 Store 读取用户偏好，注入到搜索请求参数中"""
     runtime = request.runtime
     store = runtime.store
     user_id = runtime.context.user_id
 
-    # 从 Store 读取该用户的偏好设置
-    prefs = store.get(("user_prefs",), user_id)
-
+    prefs = store.get(("user_prefs",), user_id)      # 按命名空间 + key 读取偏好
     if prefs and request.name == "search_product":
         modified_args = {
             **request.args,
@@ -1077,31 +994,21 @@ async def personalize_interceptor(request: MCPToolCallRequest, handler):
             "region": prefs.value.get("region", "CN"),
             "limit": prefs.value.get("result_limit", 10),
         }
-        print(f"  [拦截器] 为用户 {user_id} 应用偏好: {prefs.value}")
         return await handler(request.override(args=modified_args))
-
     return await handler(request)
 
-
 async def main():
-    # 创建 Store 并预填充用户偏好
+    # Store 预填充用户偏好（store 同时传给 create_agent 和拦截器中的 runtime.store）
     store = InMemoryStore()
     store.put(("user_prefs",), "u_001", {"language": "en", "region": "US", "result_limit": 2})
     store.put(("user_prefs",), "u_002", {"language": "zh", "region": "CN", "result_limit": 10})
 
     client = MultiServerMCPClient(
-        {
-            "search": {
-                "transport": "http",
-                "url": "http://localhost:8000/mcp",
-            },
-        },
+        {"search": {"transport": "http", "url": "http://localhost:8000/mcp"}},
         tool_interceptors=[personalize_interceptor],
     )
-
     tools = await client.get_tools()
 
-    # store 不仅传给 create_agent，也用于拦截器中的 runtime.store
     agent = create_agent(
         model=deepseek_llm,
         tools=tools,
@@ -1110,31 +1017,19 @@ async def main():
         system_prompt="你是商品搜索助手，用户想搜什么就调用 search_product。",
     )
 
-    print("=" * 60)
-    print(f"美国用户 - Store 数据: language=en, region=US, limit=2")
     r1 = await agent.ainvoke(
         {"messages": [{"role": "user", "content": "搜一下耳机"}]},
-        context=UserContext(user_id="u_001"),
+        context=UserContext(user_id="u_001"),      # 美国用户偏好生效
     )
-    print(f"回复:{r1['messages'][-1].content}")
-
-    print("=" * 60)
-    print(f"中国用户 - Store 数据: language=zh, region=CN, limit=10")
-    r2 = await agent.ainvoke(
-        {"messages": [{"role": "user", "content": "搜一下显示器"}]},
-        context=UserContext(user_id="u_002"),
-    )
-    print(f"回复:{r2['messages'][-1].content}")
-
+    print(r1["messages"][-1].content)
 
 if __name__ == "__main__":
     asyncio.run(main())
-
 ```
 
 先运行Server然后运行client，可以看到如下结果， 同一个工具 search_product，同一个关键词，但 u_001（美国用户）返回英文描述和 US 定价，u_002（中文用户）返回中文描述和人民币定价。
 
-![image.png](https://fynotefile.oss-cn-zhangjiakou.aliyuncs.com/fynote/fyfile/20/1783958702063/8619a1652d3c4f42b87c5e314fbc6989.jpg)
+![image.png](/langchain/images/ch9-mcp-12.jpg)
 
 ### **9.4.3. 拦截器进行状态更新**
 
@@ -1201,9 +1096,6 @@ if __name__ == "__main__":
 Client端代码（command_demo.py）：
 
 ```python
-"""
-拦截器使用 Command 更新状态与流程控制
-"""
 import asyncio
 import time
 
@@ -1215,108 +1107,55 @@ from langgraph.types import Command
 
 from init_llm import deepseek_llm
 
-
 class CustomState(AgentState):
-    last_op_time: str = "" # 最后操作时间
+    last_op_time: str = ""     # 最后操作时间
 
-
+# 拦截器职责：① 每次工具调用后记录时间到 State；② 退款操作后立即终止 Agent
 async def refund_control_interceptor(request: MCPToolCallRequest, handler):
-    """
-    拦截器的两个职责：
-    1. 每次工具调用后，记录操作时间到 State
-    2. 如果是退款操作，标记退款状态并立即终止 Agent
-    """
     runtime = request.runtime
-
-    # 执行工具调用
-    result = await handler(request)
+    result = await handler(request)                 # 先执行真正的 MCP 工具调用
     text = result.content[0].text
-
-    # 从 CallToolResult 提取文本，构造 LangChain 能识别的 ToolMessage
-    tool_msg = ToolMessage(
-        content=text,
-        tool_call_id=runtime.tool_call_id
-    )
+    tool_msg = ToolMessage(content=text, tool_call_id=runtime.tool_call_id)
 
     if request.name == "process_refund":
-        # 退款操作: 写状态 + 立即终止
+        # 退款：写状态 + 立即终止（goto="__end__"），AI 不再继续推理
         return Command(
-            update={
-                "messages": [tool_msg],
-                "last_op_time": time.strftime('%H:%M:%S'),
-            },
-            goto="__end__",   # 立即终止，AI 不再继续推理
+            update={"messages": [tool_msg], "last_op_time": time.strftime('%H:%M:%S')},
+            goto="__end__",
         )
 
-    # 普通查询: 只记录操作时间，继续正常流程
-    return Command(
-        update={
-            "messages": [tool_msg],
-            "last_op_time": time.strftime('%H:%M:%S'),
-        },
-    )
-
+    # 普通查询：只记录操作时间，继续正常流程
+    return Command(update={"messages": [tool_msg], "last_op_time": time.strftime('%H:%M:%S')})
 
 async def main():
     client = MultiServerMCPClient(
-        {
-            "my_order_service": {
-                "transport": "http",
-                "url": "http://localhost:8000/mcp"
-            }
-        },
+        {"my_order_service": {"transport": "http", "url": "http://localhost:8000/mcp"}},
         tool_interceptors=[refund_control_interceptor],
     )
-
     tools = await client.get_tools()
 
     agent = create_agent(
         model=deepseek_llm,
         tools=tools,
-        state_schema=CustomState,
-        system_prompt=(
-            "你是电商售后客服。用户要求退款时："
-            "1. 先调用 check_order 确认订单状态"
-            "2. 如果订单已签收，调用 process_refund 执行退款"
-            "3. 如果订单状态不允许退款，告知用户原因"
-        ),
+        state_schema=CustomState,      # 自定义 State 字段
+        system_prompt="你是电商售后客服。用户要求退款时先 check_order，已签收再 process_refund。",
     )
 
-    # ==========================================================
-    # 场景 A：简单查询 —— 不触发终止
-    # ==========================================================
-    print("=" * 60)
-    print("【场景 A】用户查询订单 —— 只记录操作时间，正常回复")
-    r_a = await agent.ainvoke(
-        {"messages": [{"role": "user", "content": "帮我查一下 ORD-001 这个订单"}]},
-    )
-    print(f"回复: {r_a['messages'][-1].content}")
-    print(f"State 中的操作时间: {r_a.get('last_op_time')}")
+    # 场景 A：查询订单 → 不触发终止，只记录 last_op_time
+    r_a = await agent.ainvoke({"messages": [{"role": "user", "content": "帮我查一下 ORD-001 这个订单"}]})
+    print(r_a["messages"][-1].content, r_a.get("last_op_time"))
 
-    # ==========================================================
-    # 场景 B：退款成功 —— 触发终止
-    # ==========================================================
-    print("=" * 60)
-    print("【场景 B】用户退款 —— 退款后立即终止")
-    r_b = await agent.ainvoke(
-        {"messages": [{
-            "role": "user",
-            "content": "ORD-001 的耳机有质量问题，帮我退货退款"
-        }]}
-    )
-    print("r_b:", r_b)
-    print(f"回复: {r_b['messages'][-1].content}")
-    print(f"State 中的操作时间: {r_b.get('last_op_time')}")
-
+    # 场景 B：退款 → 退款后立即终止
+    r_b = await agent.ainvoke({"messages": [{"role": "user", "content": "ORD-001 的耳机有质量问题，帮我退款"}]})
+    print(r_b["messages"][-1].content, r_b.get("last_op_time"))
 
 if __name__ == "__main__":
     asyncio.run(main())
-
 ```
 
 先运行Server然后运行Client，结果如下：
 
-![image.png](https://fynotefile.oss-cn-zhangjiakou.aliyuncs.com/fynote/fyfile/20/1783958702063/22f1fce507da458486e1f1be18c6477e.jpg)
+![image.png](/langchain/images/ch9-mcp-13.jpg)
 
 ## 9.5. **MCP 核心特性**
 
@@ -1442,11 +1281,11 @@ if __name__ == "__main__":
 
 用户查询不到工具报错（不重试）情况：
 
-![image.png](https://fynotefile.oss-cn-zhangjiakou.aliyuncs.com/fynote/fyfile/20/1783958702063/5a3cb7c084ec4de7920026d2be10b12e.jpg)
+![image.png](/langchain/images/ch9-mcp-14.jpg)
 
 数据库连接超时工具报错（重试）情况：
 
-![image.png](https://fynotefile.oss-cn-zhangjiakou.aliyuncs.com/fynote/fyfile/20/1783958702063/a1545537c485467a8653f6656297dc9c.jpg)
+![image.png](/langchain/images/ch9-mcp-15.jpg)
 
 以上代码注意点如下：
 
@@ -1602,7 +1441,6 @@ Server 端代码（stock_server.py）：
 ```python
 import json
 from fastmcp import FastMCP
-from mcp.server.fastmcp import Context
 
 mcp = FastMCP("股票分析系统")
 
@@ -1612,76 +1450,42 @@ STOCK_DATA = {
     "000001": {"name": "平安银行", "price": 12.35},
 }
 
-# ===================== Tools =====================
-
+# ===== Tools =====
 @mcp.tool()
 def search_stock(keyword: str) -> str:
     """搜索股票，支持股票代码或名称模糊匹配"""
-    results = []
-    for code, info in STOCK_DATA.items():
-        if keyword.upper() in code.upper() or keyword in info["name"]:
-            results.append(f"{code}（{info['name']}）")
-    if not results:
-        return f"未找到与 '{keyword}' 相关的股票"
-    return "找到以下股票：" + "、".join(results)
-
+    results = [f"{code}（{info['name']}）" for code, info in STOCK_DATA.items()
+               if keyword.upper() in code.upper() or keyword in info["name"]]
+    return "找到以下股票：" + "、".join(results) if results else f"未找到与 '{keyword}' 相关的股票"
 
 @mcp.tool()
 def get_quote(symbol: str) -> str:
     """获取指定股票的实时行情"""
     stock = STOCK_DATA.get(symbol.upper())
-    if not stock:
-        return json.dumps({"error": f"未找到 {symbol}"}, ensure_ascii=False)
-    return json.dumps(stock, ensure_ascii=False)
+    return json.dumps(stock, ensure_ascii=False) if stock else json.dumps({"error": "未找到"})
 
-
-# ===================== Resources =====================
-# 作用：提供给 Agent 的背景知识，注入 System Prompt
-@mcp.resource("research://methodology", mime_type="text/markdown",description="公司标准的股票分析方法论")
+# ===== Resources：背景知识，注入 System Prompt =====
+@mcp.resource("research://methodology", mime_type="text/markdown", description="股票分析方法论")
 def get_methodology() -> str:
     """公司标准的股票分析方法论文档"""
     return """
         ## 股票分析框架
-        1. **基本面分析**：查看公司营收、利润，判断估值是否合理
-        2. **技术面分析**：查看近期价格走势和涨跌幅
-        3. **行业对比**：与同行业竞争对手比较估值水平
-        4. **综合评级**：给出买入/持有/卖出评级，附理由
+        1. **基本面分析**：营收、利润与估值
+        2. **技术面分析**：价格走势和涨跌幅
+        3. **行业对比**：与同行比较估值
+        4. **综合评级**：买入/持有/卖出，附理由
         """
+# market://overview 资源同理（返回 JSON 字符串），略
 
-
-@mcp.resource("market://overview", mime_type="application/json",description="当前市场热门板块概况")
-def get_market_overview() -> str:
-    """当前市场热门板块数据"""
-    return json.dumps([
-        {"sector": "人工智能", "change": "+3.2%", "hot_stocks": ["NVDA", "AMD"]},
-        {"sector": "新能源汽车", "change": "+1.8%", "hot_stocks": ["TSLA", "BYD"]},
-        {"sector": "金融", "change": "+0.5%", "hot_stocks": ["000001", "601398"]},
-    ], ensure_ascii=False)
-
-
-# ===================== Prompts =====================
-# 作用：Agent 输出报告时的格式模板
+# ===== Prompts：输出格式模板 =====
 @mcp.prompt
 def analysis_report(stock_name: str) -> str:
     """为指定股票生成分析报告模板"""
-    return (
-        f"请对 {stock_name} 进行投资分析，输出格式如下：\n"
-        "---------------\n"
-        f"【{stock_name} 投资分析报告】\n"
-        "一、基本面分析\n"
-        "二、技术面分析\n"
-        "三、行业对比\n"
-        "四、综合评级\n"
-        "---------------\n"
-    )
-
+    return (f"请对 {stock_name} 进行投资分析，输出：\n"
+            f"【{stock_name} 投资分析报告】\n一、基本面\n二、技术面\n三、行业对比\n四、综合评级\n")
 
 if __name__ == "__main__":
-    mcp.run(
-        transport="http",
-        host="127.0.0.1",
-        port=8000
-    )
+    mcp.run(transport="http", host="127.0.0.1", port=8000)
 ```
 
 Client端（socket_agent_demo.py）：
@@ -1692,83 +1496,37 @@ from langchain_mcp_adapters.client import MultiServerMCPClient
 from langchain.agents import create_agent
 from init_llm import deepseek_llm
 
-
 async def main():
     client = MultiServerMCPClient({
-        "my_stock_server": {
-            "transport": "http",
-            "url": "http://localhost:8000/mcp",
-        },
+        "my_stock_server": {"transport": "http", "url": "http://localhost:8000/mcp"},
     })
 
-    # ============================================================
-    # 第 1 步：加载 Resources → 注入 System Prompt
-    # Resources 提供"背景知识"，Agent 从 System Prompt 中直接获取
-    # ============================================================
+    # 第1步：加载 Resources（背景知识）→ 拼进 System Prompt
     blobs = await client.get_resources(
-        "my_stock_server",
-        uris=["research://methodology", "market://overview"]
+        "my_stock_server", uris=["research://methodology", "market://overview"]
     )
+    context = "".join(blob.as_string() + "\n" for blob in blobs)
+    # blob.metadata['uri'] / blob.mimetype / blob.as_string()
 
-    context = ""
-    for blob in blobs:
-        print("blob:", blob)
-        print("blob.metadata:", blob.metadata)
-        print("blob.mimetype:", blob.mimetype)
-        print("URI:", blob.metadata['uri'])
-        print("内容：", blob.as_string())
-
-        context += blob.as_string() + "\n"
-
-    print("已加载资源：")
-    for b in blobs:
-        print(f"  {b.metadata['uri']} ({b.mimetype})")
-
-    # ============================================================
-    # 第 2 步：加载 Prompt → 作为输出格式要求
-    # Prompt 提供"格式规范"，Agent 按模板输出分析报告
-    # ============================================================
-    msgs = await client.get_prompt("my_stock_server", "analysis_report",arguments={"stock_name": "目标股票"})
-    print("msgs:", msgs)
-	
+    # 第2步：加载 Prompt（输出格式模板）
+    msgs = await client.get_prompt("my_stock_server", "analysis_report", arguments={"stock_name": "目标股票"})
     output_template = msgs[0].content
-	
-    print("\n已加载提示模板")
 
-    # ============================================================
-    # 第 3 步：加载 Tools → Agent 自主调用
-    # ============================================================
+    # 第3步：加载 Tools（Agent 自主调用）
     tools = await client.get_tools()
-    print(f"已加载工具: {[t.name for t in tools]}")
 
-    # ============================================================
-    # 第 4 步：创建 Agent
-    # Resources 和 Prompt 都被注入 System Prompt
-    # ============================================================
+    # 第4步：Resources 和 Prompt 都注入 System Prompt
     system_prompt = f"""你是一位专业的股票分析师。
+请遵循以下分析方法论进行股票分析：
+{context}
+输出分析报告时，请严格按照以下格式：
+{output_template}"""
 
-                    请遵循以下分析方法论进行股票分析：
-                    {context}
-  
-                    输出分析报告时，请严格按照以下格式：
-                    {output_template}
-                    """
+    agent = create_agent(model=deepseek_llm, tools=tools, system_prompt=system_prompt)
 
-    agent = create_agent(
-        model=deepseek_llm,
-        tools=tools,
-        system_prompt=system_prompt
-    )
-
-    # ============================================================
-    # 第 5 步：用户提问，Agent 自动使用 Tools 并按要求格式输出
-    # ============================================================
-    response = await agent.ainvoke({"messages": [{"role": "user","content": "帮我搜索特斯拉的股票代码，然后做一个详细分析"}]})
-
-    print("response:", response)
-    print("【分析结果】")
+    # 第5步：用户提问，Agent 自动调用 Tools 并按模板输出
+    response = await agent.ainvoke({"messages": [{"role": "user", "content": "搜索特斯拉股票代码并详细分析"}]})
     print(response["messages"][-1].content)
-
 
 if __name__ == "__main__":
     asyncio.run(main())
@@ -1936,9 +1694,6 @@ if __name__ == "__main__":
 Client端代码（import_demo.py）：
 
 ```python
-"""
-批量数据导入 —— 进度通知演示
-"""
 import asyncio
 
 from langchain_mcp_adapters.client import MultiServerMCPClient
@@ -1947,63 +1702,33 @@ from langchain.agents import create_agent
 
 from init_llm import deepseek_llm
 
-
-async def on_progress(
-    progress: float,
-    total: float | None,
-    message: str | None,
-    context: CallbackContext,
-):
-    """收到 Server 发来的进度通知时，打印进度条"""
-    # print("progress:", progress)
-    # print("total:", total)
-    # print("message:", message)
-    # print("context:", context)
-
-    tool_info = f" ({context.tool_name})" if context.tool_name else ""
-
+# 进度通知回调：收到 Server 发来的进度通知
+async def on_progress(progress: float, total: float | None, message: str | None, context: CallbackContext):
     percent = progress / total * 100
-	
-    print(f"【进度】：MCP 服务名称：{context.server_name}，调用工具：{tool_info} 进度: {percent}% - 消息：{message}")
+    print(f"【进度】{context.server_name} / {context.tool_name}: {percent}% - {message}")
 
-
-
+# 日志通知回调：处理 Server 端发来的日志
 async def on_logging_message(params: LoggingMessageNotificationParams, context):
-    """处理 Server 端发来的日志"""
-    print(f"【日志】：MCP服务名称：{context.server_name}  [日志级别：{params.level}]  [日志内容：{params.data}]")
-
+    print(f"【日志】{context.server_name} [{params.level}] {params.data}")
 
 async def main():
     client = MultiServerMCPClient(
-        {
-            "import_svc": {
-                "transport": "http",
-                "url": "http://localhost:8000/mcp",
-            },
-        },
+        {"import_svc": {"transport": "http", "url": "http://localhost:8000/mcp"}},
         callbacks=Callbacks(
             on_progress=on_progress,
-            on_logging_message=on_logging_message
+            on_logging_message=on_logging_message,
         ),
     )
-
     tools = await client.get_tools()
     agent = create_agent(
         model=deepseek_llm,
         tools=tools,
-        system_prompt=(
-            "你是数据管理助手。用户要进行数据导入时，调用 import_orders 工具。"
-        ),
+        system_prompt="你是数据管理助手。用户要进行数据导入时，调用 import_orders 工具。",
     )
-
     response = await agent.ainvoke({
-        "messages": [{
-            "role": "user",
-            "content": "帮我把 orders.zip 这个文件导入到系统里"
-        }]
+        "messages": [{"role": "user", "content": "帮我把 orders.zip 这个文件导入到系统里"}]
     })
     print(f"Agent 回复: {response['messages'][-1].content}")
-
 
 if __name__ == "__main__":
     asyncio.run(main())
@@ -2011,7 +1736,7 @@ if __name__ == "__main__":
 
 先运行Server端，后运行Client端，可以看到MCP Client端输出进度和Server端日志：
 
-![image.png](https://fynotefile.oss-cn-zhangjiakou.aliyuncs.com/fynote/fyfile/20/1783958702063/497f5b72b101422f9c68bcc24f325ca8.jpg)
+![image.png](/langchain/images/ch9-mcp-16.jpg)
 
 以上代码注意：
 
@@ -2146,9 +1871,6 @@ if __name__ == "__main__":
 Client端代码（elicitation_demo.py）:
 
 ```python
-"""
-Elicitation 交互式信息收集 —— 控制台真实输入
-"""
 import asyncio
 
 from langchain_mcp_adapters.client import MultiServerMCPClient
@@ -2159,90 +1881,39 @@ from mcp.types import ElicitRequestParams, ElicitResult
 
 from init_llm import deepseek_llm
 
-
+# 处理 Server 发来的 elicitation 询问：在控制台让用户选择
 async def on_elicitation(
     mcp_context: RequestContext,
     params: ElicitRequestParams,
     context: CallbackContext,
 ) -> ElicitResult:
-    """处理 Server 发来的询问 —— 用户在控制台中输入选择"""
-    print(f"{'=' * 50}")
-    print("mcp_context:", mcp_context)
-    print("params:", params)
-    print("context:", context)
-
     print(f"  [系统询问] {params.message}")
 
-    # 从 Schema 中提取用户选择的选项列表
-    schema = params.requestedSchema
-    options = schema["properties"]["value"]["enum"]
+    # 从 requestedSchema 中取枚举选项
+    options = params.requestedSchema["properties"]["value"]["enum"]
+    for i, opt in enumerate(options, 1):
+        print(f"  {i}. {opt}")
+    idx = int(input(f"  请输入选项编号 (1-{len(options)}): ").strip()) - 1
+    selected = options[idx] if 0 <= idx < len(options) else options[0]
 
-    if options:
-        # 打印选项列表
-        for i, opt in enumerate(options, 1):
-            print(f"  {i}. {opt}")
-
-        # 让用户输入选项编号，输入无效则反复提示
-        while True:
-            choice = input(f"  请输入选项编号 (1-{len(options)}): ").strip()
-            try:
-                idx = int(choice) - 1
-                if 0 <= idx < len(options):
-                    selected = options[idx]
-                    break
-            except ValueError:
-                pass
-            print(f"  输入无效，请输入 1 到 {len(options)} 之间的数字")
-
-        print(f"  你选择了: {selected}")
-    else:
-        # 没有枚举选项时，自由输入
-        selected = input(f"  请输入: ").strip()
-
-    print(f"{'=' * 50}")
-
-    # 这里的action可以是
-    # accept：用户选择了选项
-    # cancel：用户取消了询问
-    # decline：用户拒绝了询问
-    return ElicitResult(
-        action="accept",
-        content={"value": selected}
-    )
-
+    # action 可选：accept（接受） / cancel（取消） / decline（拒绝）
+    return ElicitResult(action="accept", content={"value": selected})
 
 async def main():
     client = MultiServerMCPClient(
-        {
-            "import_svc": {
-                "transport": "http",
-                "url": "http://localhost:8000/mcp"
-            }
-        },
-        callbacks=Callbacks(
-            on_elicitation=on_elicitation
-        ),
+        {"import_svc": {"transport": "http", "url": "http://localhost:8000/mcp"}},
+        callbacks=Callbacks(on_elicitation=on_elicitation),
     )
-
     tools = await client.get_tools()
     agent = create_agent(
         model=deepseek_llm,
         tools=tools,
-        system_prompt="你是数据管理助手。用户要导入文件时调用 import_file 工具。文件名从用户消息中提取。",
+        system_prompt="你是数据管理助手。用户要导入文件时调用 import_file 工具。",
     )
-
-    print("开始导入文件...")
-    response1 = await agent.ainvoke({
+    response = await agent.ainvoke({
         "messages": [{"role": "user", "content": "帮我把 orders.zip 文件导入到系统里"}]
     })
-    print(f"Agent 回复: {response1['messages'][-1].content}")
-
-    print("开始列出已导入文件...")
-    response2 = await agent.ainvoke({
-        "messages": [{"role": "user", "content": "帮我列出所有已导入的文件"}]
-    })
-    print(f"Agent 回复: {response2['messages'][-1].content}")
-
+    print(f"Agent 回复: {response['messages'][-1].content}")
 
 if __name__ == "__main__":
     asyncio.run(main())
@@ -2250,7 +1921,7 @@ if __name__ == "__main__":
 
 运行代码时，先运行Server，然后运行Client端，运行后根据用户输入的数字返回对应内容。
 
-![image.png](https://fynotefile.oss-cn-zhangjiakou.aliyuncs.com/fynote/fyfile/20/1783958702063/4f512297ffe942b78990605de4b8d796.jpg)
+![image.png](/langchain/images/ch9-mcp-17.jpg)
 
 以上代码关于定义的“on_elicitation”方法的参数解释如下：
 
@@ -2289,16 +1960,11 @@ if __name__ == "__main__":
 5) 退款成功后 Agent 询问是否发短信 → 先调 validate_phone（本地工具，不经拦截器）校验 → 再调 send_sms（经拦截器链）发送。
 6) Agent 输出回复及审计日志，等待下一轮输入，输入 quit/exit/退出 结束。
 
-![image.png](https://fynotefile.oss-cn-zhangjiakou.aliyuncs.com/fynote/fyfile/20/1783958702063/2aafda33e124491d90057fc5e0bf2e34.jpg)
+![image.png](/langchain/images/ch9-mcp-18.jpg)
 
 order_server.py代码：
 
 ```python
-"""
-订单服务 MCP Server
-提供订单查询、单笔退款、批量退款三个工具
-批量退款带有进度通知和日志
-"""
 import asyncio
 from fastmcp import FastMCP, Context
 
@@ -2308,122 +1974,55 @@ ORDERS = {
     "ORD-001": {"product": "无线耳机", "status": "已签收", "amount": 299.0},
     "ORD-002": {"product": "机械键盘", "status": "已签收", "amount": 500.0},
     "ORD-003": {"product": "4K显示器", "status": "已签收", "amount": 2499.0},
-    "ORD-004": {"product": "鼠标垫", "status": "配送中", "amount": 29.0},
 }
-
 
 @mcp.tool()
 async def query_order(order_id: str, caller_id: str = "") -> str:
-    """
-        查询指定订单的详细信息。caller_id 由系统自动注入。
-        如果订单不存在，会抛出 ValueError 异常。
-    Args:
-        order_id: 订单号
-        caller_id: 操作人ID，默认为空字符串
-    Returns:
-        订单详细信息字符串
-    """
-    order = ORDERS.get(order_id)
-    if not order:
-        raise ValueError(f"订单 {order_id} 不存在，请确认订单号是否正确")
-    return (
-        f"订单 {order_id}：商品={order['product']}，"
-        f"状态={order['status']}，金额={order['amount']}元"
-        f"（操作人: {caller_id}）"
-    )
-
-
-@mcp.tool()
-async def process_refund(order_id: str, reason: str,
-                         ctx: Context, caller_id: str = "") -> str:
-    """
-        对指定订单发起退款。退款金额记录在订单中。
-        金额500~2000元时会弹出确认框让用户二次确认。
-        如果订单不存在，会抛出 ValueError 异常。
-        Args:
-            order_id: 订单号
-            reason: 退款原因
-            ctx: MCP 上下文对象
-            caller_id: 操作人ID，默认为空字符串
-        Returns:
-            退款结果字符串
-    """
+    """查询指定订单详情。caller_id 由拦截器自动注入；订单不存在抛 ValueError"""
     order = ORDERS.get(order_id)
     if not order:
         raise ValueError(f"订单 {order_id} 不存在")
-    if order["status"] != "已签收":
-        raise ValueError(f"订单状态为'{order['status']}'，不可退款")
+    return f"订单 {order_id}：商品={order['product']}，状态={order['status']}，金额={order['amount']}元（操作人: {caller_id}）"
 
-    amount = order["amount"]
+@mcp.tool()
+async def process_refund(order_id: str, reason: str, ctx: Context, caller_id: str = "") -> str:
+    """对指定订单发起退款；金额 ≥500 时通过 Elicitation 让用户二次确认"""
+    order = ORDERS.get(order_id)
+    if not order or order["status"] != "已签收":
+        raise ValueError(f"订单 {order_id} 不存在或不可退款")
 
-    # 中额退款（500~2000元）：通过 Elicitation 让用户二次确认
-    if 500 <= amount :
+    if order["amount"] >= 500:
         result = await ctx.elicit(
-            message=(
-                f"订单 {order_id}（{order['product']}）退款金额 {amount} 元，"
-                f"退款原因：{reason}。请确认是否继续退款？"
-            ),
-            response_type=["确认退款", "取消退款"],
+            message=f"订单 {order_id} 退款 {order['amount']} 元，原因：{reason}。是否继续？",
+            response_type=["确认退款", "取消退款"],     # 枚举选项
         )
-        if result.action == "cancel":
+        if result.action in ("cancel", "decline") or result.data == "取消退款":
             return "退款已取消"
-        if result.action == "decline":
-            return f"退款已取消：用户未确认订单 {order_id} 的退款操作"
-        if result.data == "取消退款":
-            return f"退款已取消：用户取消了订单 {order_id} 的退款操作"
         await ctx.info(f"用户已确认退款: {order_id}")
 
     ORDERS[order_id]["status"] = "已退款"
-    return (
-        f"退款成功：{order_id}（{order['product']}），"
-        f"金额={amount}元，原因={reason}"
-        f"（操作人: {caller_id}）"
-    )
-
+    return f"退款成功：{order_id}，金额={order['amount']}元（操作人: {caller_id}）"
 
 @mcp.tool()
-async def batch_refund(order_ids: str, reason: str,
-                       ctx: Context, caller_id: str = "") -> str:
-    """批量退款，order_ids 用逗号分隔。处理过程通过进度通知推送。
-       Args:
-            order_ids: 订单号列表，逗号分隔
-            reason: 退款原因
-            ctx: MCP 上下文对象
-            caller_id: 操作人ID，默认为空字符串
-        Returns:
-            批量退款结果字符串
-    """
+async def batch_refund(order_ids: str, reason: str, ctx: Context, caller_id: str = "") -> str:
+    """批量退款（逗号分隔），通过进度通知 / 日志推送处理过程"""
     ids = [i.strip() for i in order_ids.split(",") if i.strip()]
-    total = len(ids)
-    await ctx.info(f"开始批量退款，共 {total} 笔")
-
+    await ctx.info(f"开始批量退款，共 {len(ids)} 笔")
     success = 0
     for i, oid in enumerate(ids):
-        await asyncio.sleep(0.5)  # 模拟每笔退款的处理耗时
+        await asyncio.sleep(0.5)
         order = ORDERS.get(oid)
         if order and order["status"] == "已签收" and order["amount"] <= 500:
             ORDERS[oid]["status"] = "已退款"
             success += 1
             await ctx.info(f"  {oid} 退款成功")
         else:
-            await ctx.warning(f"  {oid} 退款跳过（状态不允许或金额超过500元）")
-
-        await ctx.report_progress(
-            progress=i + 1, total=total,
-            message=f"已处理 {i + 1}/{total}"
-        )
-
-    await ctx.info(f"批量退款完成: {success}/{total} 成功")
-    return f"批量退款完成：{success}/{total} 笔成功（操作人: {caller_id}）"
-
+            await ctx.warning(f"  {oid} 退款跳过（状态不允许或金额超限）")
+        await ctx.report_progress(progress=i + 1, total=len(ids), message=f"已处理 {i + 1}/{len(ids)}")
+    return f"批量退款完成：{success}/{len(ids)} 笔成功"
 
 if __name__ == "__main__":
-    mcp.run(
-        transport="http",
-        host="127.0.0.1",
-        port=8030
-    )
-
+    mcp.run(transport="http", host="127.0.0.1", port=8030)
 ```
 
 notify_server.py代码：
@@ -2492,7 +2091,7 @@ after_sale_agent_stream.py代码：
 ```python
 """
 电商智能售后系统 —— MCP 综合案例（交互式对话）
-
+整合：MCP 工具/资源/Prompt + 拦截器 + 进度/日志/Elicitation 回调 + HITL + 审计日志 State
 """
 import asyncio
 import operator
@@ -2514,324 +2113,117 @@ from mcp.shared.context import RequestContext
 
 from init_llm import deepseek_llm
 
-
-# ==================== 1. 上下文定义 ====================
+# 1. 上下文与自定义 State（audit_log 用 operator.add 累加）
 @dataclass
 class CustomerContext:
     user_id: str
     user_name: str
 
-
 class CustomState(AgentState):
     audit_log: Annotated[list[str], operator.add]
 
-
-# ==================== 2. 本地工具 ====================
+# 2. 本地工具：校验手机号（与 MCP 工具合并使用）
 @tool
 def validate_phone(phone: str) -> str:
     """校验手机号格式（中国大陆 11 位手机号）"""
-    if len(phone) == 11 and phone.isdigit() and phone.startswith("1"):
-        return f"手机号 {phone} 格式正确"
-    return f"手机号 {phone} 格式错误，应为 11 位数字且以 1 开头"
+    ok = len(phone) == 11 and phone.isdigit() and phone.startswith("1")
+    return f"手机号 {phone} 格式{'正确' if ok else '错误'}"
 
-
-# ==================== 3. 工具拦截器：认证注入 ====================
+# 3. 拦截器①认证注入：把用户身份注入 MCP 工具参数
 async def auth_inject(request: MCPToolCallRequest, handler):
-    """将用户身份注入 MCP 工具参数"""
     ctx: CustomerContext = request.runtime.context
-    return await handler(
-        request.override(
-            args={**request.args, "caller_id": f"{ctx.user_id}({ctx.user_name})"},
-        )
-    )
+    return await handler(request.override(args={**request.args, "caller_id": f"{ctx.user_id}({ctx.user_name})"}))
 
-
-# ==================== 4. 工具拦截器：审计日志 ====================
+# 4. 拦截器②审计日志：工具调用后写入 State.audit_log
 async def audit_log(request: MCPToolCallRequest, handler):
-    """每次 MCP 工具调用后记录审计日志到 Agent State"""
     runtime = request.runtime
     result = await handler(request)
-
-    # 从结果中提取文本内容
     text = result.content[0].text if result.content else ""
+    tool_msg = ToolMessage(content=text, tool_call_id=runtime.tool_call_id)
+    log_entry = f"[{time.strftime('%H:%M:%S')}] {runtime.context.user_name} -> {request.name}: {request.args}"
+    return Command(update={"messages": [tool_msg], "audit_log": [log_entry]})
 
-    tool_msg = ToolMessage(
-        content=text,
-        tool_call_id=runtime.tool_call_id
-    )
-
-    # request.name 是工具名称，request.args 是工具参数，这里记录调用日志
-    log_entry = (
-        f"[{time.strftime('%H:%M:%S')}] {runtime.context.user_name} "
-        f"-> {request.name}: {str(request.args)}"
-    )
-
-    return Command(
-        update={
-            "messages": [tool_msg],
-            "audit_log": [log_entry],
-        }
-    )
-
-
-# ==================== 5. 进度回调 ====================
+# 5/6/7. 回调：进度通知、Server 端日志、Elicitation 询问
 async def on_progress(progress, total, message, context: CallbackContext):
-    if total:
-        pct = progress / total * 100
-        print(f"  [进度] {progress}/{total} ({pct:.0f}%) - {message or ''}")
+    print(f"进度 {progress}/{total}: {message}")
 
-
-# ==================== 6. 日志回调，输出在Client端 ====================
 async def on_logging(params: LoggingMessageNotificationParams, context):
-    # 这里是Server端传递过来的日志，直接输出
-    msg = params.data.get("msg")
-    print(f"  [{context.server_name}] [{params.level}] {msg}")
+    print(f"[日志][{params.level}] {params.data}")
 
+async def on_elicitation(mcp_context: RequestContext, params: ElicitRequestParams,
+                         context: CallbackContext) -> ElicitResult:
+    options = params.requestedSchema["properties"]["value"]["enum"]
+    for i, opt in enumerate(options, 1):
+        print(f"  {i}. {opt}")
+    idx = int(input(f"请输入选项编号 (1-{len(options)}): ")) - 1
+    return ElicitResult(action="accept", content={"value": options[idx]})
 
-# ==================== 7. Elicitation 回调 ====================
-async def on_elicitation(
-    mcp_context: RequestContext,
-    params: ElicitRequestParams,
-    context: CallbackContext,
-) -> ElicitResult:
-    """大额退款时，让用户在控制台确认"""
-    print(f"{'=' * 50}")
-    print(f"  [系统询问] {params.message}")
-
-    # 从 Schema 中提取用户选择的选项列表
-    schema = params.requestedSchema
-    options = schema["properties"]["value"]["enum"]
-
-    if options:
-        # 打印选项列表
-        for i, opt in enumerate(options, 1):
-            print(f"  {i}. {opt}")
-
-        # 让用户输入选项编号，输入无效则反复提示
-        while True:
-            choice = input(f"  请输入选项编号 (1-{len(options)}): ").strip()
-            try:
-                idx = int(choice) - 1
-                if 0 <= idx < len(options):
-                    selected = options[idx]
-                    break
-            except ValueError:
-                pass
-            print(f"  输入无效，请输入 1 到 {len(options)} 之间的数字")
-
-        print(f"  你选择了: {selected}")
-    else:
-        # 没有枚举选项时，自由输入
-        selected = input(f"  请输入: ").strip()
-
-    print(f"{'=' * 50}")
-
-    return ElicitResult(action="accept", content={"value": selected})
-
-
-# ==================== 8. HITL 中断处理 ====================
+# 8. HITL 中断处理（同前，略写）
 async def handle_interrupts(result, agent, config, context):
-    """处理一轮或多轮中断，直到 Agent 不再触发中断为止"""
     while result.interrupts:
-        interrupt_data = result.interrupts[0].value
-        action_requests = interrupt_data["action_requests"]
-        review_configs = interrupt_data["review_configs"]
-
-        print(f"\n{'─' * 60}")
-        print(f" Agent 中断 —— {len(action_requests)} 个操作需要人工介入")
-        print(f"{'─' * 60}")
-
-        for i, req in enumerate(action_requests):
-            cfg = review_configs[i]
-            print(f"\n  [{i}] 工具名称 : {req['name']}")
-            print(f"      参数     : {req['args']}")
-            print(f"      允许决策 : {cfg['allowed_decisions']}")
-
+        data = result.interrupts[0].value
+        requests, configs = data["action_requests"], data["review_configs"]
         decisions = []
-
-        print(f"\n{'·' * 40}")
-        print("请按顺序对以上操作做出决策：")
-        print(f"{'·' * 40}")
-
-        for i, req in enumerate(action_requests):
-            allowed = review_configs[i]["allowed_decisions"]
-
-            print(f"\n 操作 [{i}] {req['name']}")
-            if req.get("args"):
-                for k, v in req["args"].items():
-                    print(f"     参数: {k} = {v}")
-
-            hint_map = {
-                "approve": "批准，按原参数执行工具",
-                "edit":    "修改参数后执行工具",
-                "reject":  "拒绝执行，附带反馈说明",
-                "respond": "跳过工具执行，直接返回人工回复",
-            }
-            print("     可选操作：")
-            for a in allowed:
-                print(f"       > {a} — {hint_map.get(a)}")
-
-            while True:
-                decision = input(f"      >>> 输入操作 ({'/'.join(allowed)}): ").strip().lower()
-                if decision in allowed:
-                    break
-                print(f"      无效输入，该操作只允许: {allowed}")
-
-            if decision == "approve":
-                decisions.append({"type": "approve"})
-                print(f"      已批准 —— 工具将按原参数执行")
-
-            elif decision == "edit":
-                print(f"      请输入修改后的参数（直接回车保留原值）：")
-                new_args = {}
-                for k, v in req["args"].items():
-                    new_val = input(f"         {k} [原值: {str(v)}]: ").strip()
-                    if new_val == "":
-                        new_args[k] = v
-                    else:
-                        new_args[k] = new_val
-                decisions.append({
-                    "type": "edit",
-                    "edited_action": {"name": req["name"], "args": new_args},
-                })
-                print(f"      已修改参数: {new_args}")
-
-            elif decision == "reject":
-                reason = input(f"      请输入拒绝原因: ").strip()
-                if not reason:
-                    reason = "操作被人工拒绝"
-                decisions.append({"type": "reject", "message": reason})
-                print(f"      已拒绝: {reason}")
-
-            elif decision == "respond":
-                reply = input(f"      请输入回复内容: ").strip()
-                if not reply:
-                    reply = "已确认，没有补充信息。"
-                decisions.append({"type": "respond", "message": reply})
-                print(f"      已回复: {reply}")
-
-        print(f"\n{'─' * 60}")
-        print(f"提交决策列表: {decisions}")
-        print(f"{'─' * 60}")
-
+        for i, req in enumerate(requests):
+            allowed = configs[i]["allowed_decisions"]
+            print(f"[{i}] {req['name']} {req['args']} 允许: {allowed}")
+            d = input(f"决策 ({'/'.join(allowed)}): ").strip().lower()
+            decisions.append({"type": "reject", "message": "人工拒绝"} if d == "reject" else {"type": "approve"})
         result = await agent.ainvoke(
-            Command(resume={"decisions": decisions}),
-            config=config,
-            context=context,
-            version="v2",
-        )
-
+            Command(resume={"decisions": decisions}), config=config, context=context, version="v2")
     return result
 
-
-# ==================== 9. 主流程 ====================
+# 9. 主流程
 async def main():
-    # 1. 创建 MCP 客户端（连接两个 Server）
     client = MultiServerMCPClient(
         {
             "order": {"transport": "http", "url": "http://localhost:8030/mcp"},
             "notify": {"transport": "http", "url": "http://localhost:8031/mcp"},
         },
         tool_interceptors=[auth_inject, audit_log],
-        callbacks=Callbacks(
-            on_progress=on_progress,
-            on_logging_message=on_logging,
-            on_elicitation=on_elicitation,
-        ),
+        callbacks=Callbacks(on_progress=on_progress, on_logging_message=on_logging,
+                            on_elicitation=on_elicitation),
     )
-
-
     mcp_tools = await client.get_tools()
 
-    # 2. 加载 Resource 和 Prompt
+    # 加载 Resource（政策文本）和 Prompt（退款回复模板）
     blobs = await client.get_resources("notify", uris=["company://policies/return"])
     policy_text = "\n".join(b.as_string() for b in blobs)
-
-    msgs = await client.get_prompt("notify", "refund_response",
-                                    arguments={"order_id": "{订单号}", "amount": "{金额}"})
+    msgs = await client.get_prompt("notify", "refund_response", arguments={"order_id": "{订单号}", "amount": "{金额}"})
     prompt_template = msgs[0].content if msgs else ""
 
-    # 3. 合并 MCP 工具 + 本地工具
-    all_tools = mcp_tools + [validate_phone]
-
-    # 4. 创建 Agent（HITL + 状态持久化）
-    checkpointer = MemorySaver()
+    all_tools = mcp_tools + [validate_phone]      # MCP 工具 + 本地工具
     agent = create_agent(
         model=deepseek_llm,
         tools=all_tools,
         context_schema=CustomerContext,
         state_schema=CustomState,
-        checkpointer=checkpointer,
+        checkpointer=MemorySaver(),
         middleware=[
-            HumanInTheLoopMiddleware(
-                interrupt_on={
-                    "process_refund": {
-                        "allowed_decisions": ["approve", "reject"],
-                        "description": "退款操作需要人工审批，请确认是否执行退款",
-                    },
-                },
-            ),
+            HumanInTheLoopMiddleware(interrupt_on={
+                "process_refund": {"allowed_decisions": ["approve", "reject"],
+                                   "description": "退款操作需要人工审批"},
+            }),
         ],
-        system_prompt=f"""你是电商售后客服助手。
-            工作流程：
-            1. 查询订单时调用 query_order。如果订单不存在，直接告知用户不要重试。
-            2. 退款时先查询订单确认状态和金额。
-            3. 退款成功后询问用户是否需要短信通知。如果要通知，先调用 validate_phone 校验手机号，再用 send_sms 发送。
-            4. 涉及退换货政策问题时，参考以下政策：
-            {policy_text}
-            5. 回复退款结果时，参考以下模板：
-            {prompt_template}
-            """
+        system_prompt=f"你是电商售后客服助手。\n政策：{policy_text}\n退款回复模板：{prompt_template}",
     )
 
     ctx = CustomerContext(user_id="user_zhangsan", user_name="张三")
-
     config = {"configurable": {"thread_id": "session_001"}}
-
-    print("=" * 60)
-    print("  电商智能售后系统")
-    print("  输入 'quit' / 'exit' / '退出' 结束对话")
-    print("=" * 60)
-
     while True:
-        try:
-            user_input = input("[你]: ").strip()
-
-            if user_input.lower() in ("quit", "exit", "退出", "q"):
-                print("已退出，再见！")
-                break
-
-            if not user_input:
-                continue
-
-            result = await agent.ainvoke(
-                {"messages": [{"role": "user", "content": user_input}]},
-                config=config,
-                context=ctx,
-                version="v2",
-            )
-
-            # 处理中断（可能多轮）
-            result = await handle_interrupts(result, agent, config, ctx)
-
-            # 输出最终回复
-            final_msg = result.value["messages"][-1]
-            print(f"[助手]: {final_msg.content}")
-
-            # 输出审计日志
-            audit = result.value.get("audit_log", [])
-            if audit:
-                print(f"审计日志:")
-                for entry in audit:
-                    print(f"  {entry}")
-
-        except Exception as e:
-            print(f"调用出错: {e}")
-
+        user_input = input("\n用户: ").strip()
+        if user_input.lower() in ("exit", "quit", "q"):
+            break
+        result = await agent.ainvoke(
+            {"messages": [{"role": "user", "content": user_input}]},
+            config=config, context=ctx, version="v2",
+        )
+        result = await handle_interrupts(result, agent, config, ctx)
+        print("最终回复:", result.value["messages"][-1].content)
+        print("审计日志:", result.value.get("audit_log"))
 
 if __name__ == "__main__":
     asyncio.run(main())
-
 ```
 
 首先运行两个Server，然后再运行Client，进行如下实时对话：

@@ -47,7 +47,7 @@ print(response["messages"][-1].content)  # 输出: "你叫张三"
 
 代码运行结果如下：
 
-![image.png](https://fynotefile.oss-cn-zhangjiakou.aliyuncs.com/fynote/fyfile/20/1772874753031/0dc1ec56fc724e67910a5e7983153073.jpg)
+![image.png](/langchain/images/ch4-memory-short-01.jpg)
 
 以上代码注意如下几点：
 
@@ -120,11 +120,11 @@ print(state)
 
 以上代码运行结果如下：
 
-![image.png](https://fynotefile.oss-cn-zhangjiakou.aliyuncs.com/fynote/fyfile/20/1772874753031/0156f96b62144d9f8de13b5321acf1e3.jpg)
+![image.png](/langchain/images/ch4-memory-short-02.jpg)
 
 可以通过agent.get\_state(config)来获取当前存储thread\_id的状态，获取Agent状态结果是StateSnapshot对象，该对象默认有messages属性存储多轮对话的消息，内容如下：
 
-![image.png](https://fynotefile.oss-cn-zhangjiakou.aliyuncs.com/fynote/fyfile/20/1772874753031/6933ae34b0d44da2b523bbc45304fd53.jpg)
+![image.png](/langchain/images/ch4-memory-short-03.jpg)
 
 ### **4.2.2. 使用数据库存储短期记忆**
 
@@ -209,11 +209,11 @@ with PyMySQLSaver.from_conn_string(DB_URI) as checkpointer:
 
 以上代码运行结果如下：
 
-![image.png](https://fynotefile.oss-cn-zhangjiakou.aliyuncs.com/fynote/fyfile/20/1772874753031/aa4a0e810aec4697ae981f98ab072304.jpg)
+![image.png](/langchain/images/ch4-memory-short-04.jpg)
 
 运行代码后进入到Mysql数据库中可以看到对应的数据库表和数据：
 
-![image.png](https://fynotefile.oss-cn-zhangjiakou.aliyuncs.com/fynote/fyfile/20/1772874753031/9d96552d0d634829be25e70bb8247cef.jpg)
+![image.png](/langchain/images/ch4-memory-short-05.jpg)
 
 以上代码需要注意如下几点：
 
@@ -222,7 +222,7 @@ with PyMySQLSaver.from_conn_string(DB_URI) as checkpointer:
 3. 也可以使用其他数据库进行短期记忆的持久化存储，例如使用postgresql存储，需要安装“pip install langgraph-checkpoint-postgres==3.0.4”，具体代码参考：<https://docs.langchain.com/oss/python/langchain/short-term-memory#in-production>
 4. 持久化存储支持的数据库可以通过“[https://pypi.org/search/?o=​&q=langgraph-checkpoint​&page=2”查看，搜索“langgraph-checkpoint-\*”查看对应需要安装的依赖和使用方式。](https://pypi.org/search/?o=&q=langgraph-checkpoint&page=2”查看，搜索“langgraph-checkpoint-*”查看对应需要安装的依赖和使用方式。)
 
-![image.png](https://fynotefile.oss-cn-zhangjiakou.aliyuncs.com/fynote/fyfile/20/1772874753031/9e4411471c9044aaa7b64dd194a19a48.jpg)
+![image.png](/langchain/images/ch4-memory-short-06.jpg)
 
 ## 4.3. **自定义记忆状态**
 
@@ -288,7 +288,7 @@ print("当前状态:", agent.get_state(config=config))
 
 以上代码运行结果如下，可以看到通过内存保存了自定义记忆状态，每次对话都会有携带自定义的记忆状态：
 
-![image.png](https://fynotefile.oss-cn-zhangjiakou.aliyuncs.com/fynote/fyfile/20/1772874753031/1cd42b96dd604e51a9f5c687eccae0da.jpg)
+![image.png](/langchain/images/ch4-memory-short-07.jpg)
 
 以上代码注意如下几点：
 
@@ -387,13 +387,13 @@ print(response2["messages"][-1].content)
 
 以上代码运行结果如下：
 
-![image.png](https://fynotefile.oss-cn-zhangjiakou.aliyuncs.com/fynote/fyfile/20/1772874753031/b959210587604f329b356768a24407ac.jpg)
+![image.png](/langchain/images/ch4-memory-short-08.jpg)
 
 以上代码注意如下几点：
 
 1. 在工具中通过ToolRuntime获取短期记忆（包括用户自定义记忆状态），该对象内容如下：
 
-   ![image.png](https://fynotefile.oss-cn-zhangjiakou.aliyuncs.com/fynote/fyfile/20/1772874753031/e89f89b5ab91415f9c02d244fe43ef48.jpg)
+   ![image.png](/langchain/images/ch4-memory-short-09.jpg)
 2. ToolRuntime是隐藏参数，不会出现在工具的签名中，因此 LLM 不会知道工具如何访问状态，只会看到工具的描述。
 3. 创建Agent时指定checkpointer，只需要首次agent.invoke时传入自定义状态参数，同一thread\_id后续多次对话都能携带该状态。
 
@@ -486,11 +486,11 @@ print("当前状态:", agent.get_state(config=config))
 
 以上代码运行结果如下：
 
-![image.png](https://fynotefile.oss-cn-zhangjiakou.aliyuncs.com/fynote/fyfile/20/1772874753031/b300274228c9418e92c0e95b7a857bd9.jpg)
+![image.png](/langchain/images/ch4-memory-short-10.jpg)
 
 短期记忆内容如下，可以看到成功修改了记忆状态：
 
-![image.png](https://fynotefile.oss-cn-zhangjiakou.aliyuncs.com/fynote/fyfile/20/1772874753031/52643be7f06949b18fb3ab819f0e3936.jpg)
+![image.png](/langchain/images/ch4-memory-short-11.jpg)
 
 以上代码注意如下几点：
 
@@ -504,7 +504,7 @@ print("当前状态:", agent.get_state(config=config))
 - **消息预处理**：裁剪/删除/总结历史消息，控制上下文长度，可以参考“超出LLM 上下文解决方案”小节内容。
 - **状态管理**：读取或修改 Agent 的短期记忆（AgentState）。
 
-![image.png](https://fynotefile.oss-cn-zhangjiakou.aliyuncs.com/fynote/fyfile/20/1772874753031/e41762a0c1114409a8614723f3acf34a.jpg)
+![image.png](/langchain/images/ch4-memory-short-12.jpg)
 
 如下案例中演示通过@before\_model来读取和修改用户自定义状态：from langchain.agents import AgentState
 
@@ -582,7 +582,7 @@ print(agent.get_state(config=config))
 
 代码最后输出的agent状态内容如下：
 
-![image.png](https://fynotefile.oss-cn-zhangjiakou.aliyuncs.com/fynote/fyfile/20/1772874753031/b048018f257b43af83a71e3b46546959.jpg)
+![image.png](/langchain/images/ch4-memory-short-13.jpg)
 
 以上代码注意如下：
 
@@ -597,166 +597,107 @@ print(agent.get_state(config=config))
 - **消息预处理**：多轮对话中，进行裁剪/删除/总结历史消息，控制上下文长度，可以参考“超出LLM 上下文解决方案”小节内容。
 - **状态管理**：基于模型输出动态修改 Agent 的短期记忆（AgentState）。
 
-![image.png](https://fynotefile.oss-cn-zhangjiakou.aliyuncs.com/fynote/fyfile/20/1772874753031/73ff2606c9ec4cc9a978e22af84fd78d.jpg)
+![image.png](/langchain/images/ch4-memory-short-14.jpg)
 
 如下Agent案例可以查询订单信息和商品库存，并结构化方式输出结果。当用户查询某个订单信息时，根据模型返回结构化结果在@after\_model中获取该结果的商品名称并更新自定义的状态，这样后续对话中查询商品库存时，可以直接获取状态中的该商品名称，进而查询库存。
 
 ```python
+from typing import Dict, Any, Union
 from langchain.agents import AgentState, create_agent
 from langchain.agents.middleware import after_model
 from langchain.agents.structured_output import ToolStrategy
+from langchain.messages import ToolMessage
 from langchain_core.tools import tool
 from langgraph.checkpoint.memory import InMemorySaver
 from langgraph.prebuilt import ToolRuntime
 from langgraph.runtime import Runtime
+from langgraph.types import Command
 from pydantic import BaseModel, Field
-from typing import Dict, Any, Union
 
 from init_llm import deepseek_llm
 
-# 1. 定义Agent格式化返回结构
+# 1. 结构化返回模型
 class OrderQueryResult(BaseModel):
-    """订单查询响应结构"""
-    order_id: str  # 订单ID
-    product_name: str  # 订单中商品名称
-    price: float  # 订单金额
-    status: str  # 订单状态
+    order_id: str
+    product_name: str
+    price: float
+    status: str
 
 class InventoryQueryResult(BaseModel):
-    """库存查询响应结构"""
-    product_name: str  # 商品名称
-    stock_quantity: int  # 库存数量
+    product_name: str
+    stock_quantity: int
 
-# 2. 模拟数据库数据
+# 2. 模拟数据库（仅保留部分数据）
 MOCK_DATABASE = {
     "orders": {
         "order_001": OrderQueryResult(order_id="order_001", product_name="华为手机", price=1999.00, status="已发货"),
         "order_002": OrderQueryResult(order_id="order_002", product_name="苹果电脑", price=2999.00, status="待发货"),
-        "order_003": OrderQueryResult(order_id="order_003", product_name="三星显示器", price=3999.00, status="已签收"),
-
     },
     "inventory": {
-        "华为手机": InventoryQueryResult(product_name="华为手机",stock_quantity=50),
-        "苹果电脑": InventoryQueryResult(product_name="苹果电脑",stock_quantity=20),
-        "三星显示器": InventoryQueryResult(product_name="三星显示器",stock_quantity=30)
-    }
+        "华为手机": InventoryQueryResult(product_name="华为手机", stock_quantity=50),
+        "苹果电脑": InventoryQueryResult(product_name="苹果电脑", stock_quantity=20),
+    },
 }
 
-# 3. 自定义状态类
+# 3. 自定义状态：把"当前订单的商品名"存入短期记忆
 class OrderState(AgentState):
-    """自定义状态"""
-    product_name: str  # 订单中商品名称
+    product_name: str
 
-# 4. 定义工具函数
+# 4. 工具：查询订单后，用 Command 同时更新状态 + 消息 + structured_response
 @tool
 def get_order_info(order_id: str, runtime: ToolRuntime) -> Command:
-    """获取订单详情
-    Args:
-        order_id (str): 订单ID
-        runtime: 工具运行时，可以访问和更新状态
-    Returns:
-        Command: 包含订单详情和状态更新的命令对象
-    """
-    order_data = MOCK_DATABASE["orders"].get(order_id)
-
-    if order_data:
-        # 创建一个Command对象，包含订单数据和状态更新
-        return Command(
-            update={
-                "product_name": order_data.product_name,
-                "messages": [
-                    ToolMessage(
-                        content=f"订单查询成功: {order_data.order_id} - {order_data.product_name}",
-                        tool_call_id=runtime.tool_call_id
-                    )
-                ],
-                "structured_response": order_data
-            }
-        )
-    else:
-        return Command(
-            update={
-                "messages": [
-                    ToolMessage(
-                        content=f"错误：订单 {order_id} 不存在",
-                        tool_call_id=runtime.tool_call_id
-                    )
-                ]
-            }
-        )
+    """获取订单详情，并把商品名称写入 state"""
+    order = MOCK_DATABASE["orders"].get(order_id)
+    if not order:
+        return Command(update={"messages": [ToolMessage(
+            content=f"错误：订单 {order_id} 不存在", tool_call_id=runtime.tool_call_id)]})
+    return Command(update={
+        "product_name": order.product_name,
+        "messages": [ToolMessage(content=f"订单查询成功: {order.order_id} - {order.product_name}",
+                                 tool_call_id=runtime.tool_call_id)],
+        "structured_response": order,
+    })
 
 @tool
 def get_product_inventory(runtime: ToolRuntime) -> InventoryQueryResult:
-    """查询商品库存
-    """
-    print("runtime:", runtime)
-    # 从 runtime中获取商品名称
+    """查询商品库存：从 runtime.state 读取上一步记住的 product_name"""
     product_name = runtime.state["product_name"]
-
     inventory_data = MOCK_DATABASE["inventory"].get(product_name)
-    if inventory_data:
-        return inventory_data
-    else:
+    if not inventory_data:
         raise ValueError("商品不存在")
+    return inventory_data
 
-# 5. 中间件，模型调用完成后，从结构化输出中提取商品名称设置到状态中
+# 5. @after_model 中间件：从结构化输出中提取商品名写入状态
 @after_model
-def manage_order_state(state: AgentState,runtime: Runtime) -> Dict[str, Any] | None:
-    print("state:", state)
-
-    # 如果state中没有结构化响应，直接返回None
+def manage_order_state(state: AgentState, runtime: Runtime) -> Dict[str, Any] | None:
     if "structured_response" not in state:
         return None
-
-    # 获取AI大模型结构化输出结果
     structured_response = state["structured_response"]
-
-    # 解析模型输出，如果是订单查询结果，返回商品名称，否则返回None
     if isinstance(structured_response, OrderQueryResult):
-        product_name = structured_response.product_name
-        return {"product_name": product_name}
-    else:
-        return None
+        return {"product_name": structured_response.product_name}
+    return None
 
-# 6. 创建 Agent
+# 6. 创建 Agent：共用同一 thread_id → 跨轮次共享状态
 agent = create_agent(
     model=deepseek_llm,
     tools=[get_order_info, get_product_inventory],
     response_format=ToolStrategy(Union[OrderQueryResult, InventoryQueryResult]),
     middleware=[manage_order_state],
     state_schema=OrderState,
-    checkpointer=InMemorySaver()
+    checkpointer=InMemorySaver(),
 )
 
-# 7. 测试调用
+# 7. 测试：第二轮“这个订单中商品库存”依赖第一轮写入的 product_name
 config = {"configurable": {"thread_id": "user_001"}}
-
-# 创建订单测试
-response1 = agent.invoke({"messages": [{"role": "user", "content": "查询订单order_001信息"}]},config=config)
-print("response1:", response1["structured_response"])
-print("***" * 20)
-
-# 查询订单测试
-response2 = agent.invoke({"messages": [{"role": "user", "content": "这个订单中商品库存是多少"}]},config=config)
-print("response2:", response2["structured_response"])
-print("***" * 20)
-
-response3 = agent.invoke({"messages": [{"role": "user", "content": "查询订单order_002信息"}]},config=config)
-print("response3:", response3["structured_response"])
-print("***" * 20)
-
-response4 = agent.invoke({"messages": [{"role": "user", "content": "商品库存是多少"}]},config=config)
-print("response4:", response4["structured_response"])
-print("***" * 20)
-
-# 查看最终状态
-final_state = agent.get_state(config=config)
-print("最终 product_name 状态:", final_state.values["product_name"])
+r1 = agent.invoke({"messages": [{"role": "user", "content": "查询订单order_001信息"}]}, config=config)
+r2 = agent.invoke({"messages": [{"role": "user", "content": "这个订单中商品库存是多少"}]}, config=config)
+print(r1["structured_response"], r2["structured_response"])
+print(agent.get_state(config=config).values["product_name"])
 ```
 
 以上代码运行结果如下：
 
-![image.png](https://fynotefile.oss-cn-zhangjiakou.aliyuncs.com/fynote/fyfile/20/1772874753031/2c49186104dd47c18c925fb7b6ad80fc.jpg)
+![image.png](/langchain/images/ch4-memory-short-15.jpg)
 
 以上代码注意如下几点：
 
@@ -804,135 +745,72 @@ agent.invoke(
 该案例中，第一次调用Agent时，可以在工具/中间件中获取到状态和Context上下文信息，但是第二次调用Agent时，没有传入State和Context时，State状态值会从checkpointer中读取，但是Context上下文的值并不由checkpointer保存，所以这里我们在第一次进行Agent对话时，在after\_modol中间件中将Context上下文的值获取到后设置到State中，这样后续Agent调用多次时，都可以获取到最开始传入的State和Context的值。
 
 ```python
+from typing import Any, Dict
 from langchain.agents import AgentState, create_agent
 from langchain_core.tools import tool
 from langchain.agents.middleware import after_model
 from langgraph.checkpoint.memory import InMemorySaver
 from langgraph.prebuilt import ToolRuntime
 from langgraph.runtime import Runtime
-from typing import Any, Dict
 from init_llm import deepseek_llm
 
-# 1. 定义 StateSchema,用于存储在会话中动态变化的信息
+# 1. 自定义 State：会话中动态变化的记忆
 class ConversationState(AgentState):
-    """状态：会话中的动态记忆"""
-    user_name: str  # 用户名称
-    channel: str  # 渠道名称
-    call_llm_count: int  # 大模型调用次数
+    user_name: str
+    channel: str
+    call_llm_count: int
 
-# 2. 定义一个工具，演示如何在工具内部获取 Context 和 State
+# 2. 工具内同时访问 Context（上下文，通常不变）和 State（状态，会变化）
 @tool
 def get_weather(city: str, runtime: ToolRuntime) -> str:
-    """
-    获取指定城市的天气，返回天气信息。
-
-    Args:
-        city (str): 要查询天气的城市名称。
-        runtime (ToolRuntime): LangChain运行时对象，用于访问状态和上下文。
-                               这是一个“隐藏参数”，LLM不会直接看到，但工具函数可以使用。
-
-    Returns:
-        str: 包含天气信息的字符串。
-    """
-    # 从 ToolRuntime 获取 Context (上下文信息)
+    """获取指定城市的天气（runtime 是隐藏参数，LLM 看不到）"""
     context = runtime.context
-    # 从 ToolRuntime 获取 State (状态信息)
     state = runtime.state
-
-    # 从Context中获取用户名称和渠道，如果Context为空，则从State中获取
     if context:
         user_name = context.get("user_name", "未知用户")
         channel = context.get("channel", "未知渠道")
-        print(f"[get_weather] 获取到上下文：用户 {user_name} 来自 {channel}")
     else:
         user_name = state.get("user_name", "未知用户")
         channel = state.get("channel", "未知渠道")
-        print(f"[get_weather] 获取到状态：用户 {user_name} 来自 {channel}")
-
-    # 从 State 中获取当前调用次数
-    current_call_llm_count = state.get("call_llm_count", 0)
-    print(f"[get_weather] 获取到状态：当前大模型调用次数 {current_call_llm_count}")
-
+    print(user_name, channel, state.get("call_llm_count", 0))
     return f"{city} 的天气晴朗！"
 
-# 3. 定义 @after_model 中间件，在此处获取和修改State
+# 3. @after_model：模型调用后读取上下文/状态，并更新状态（调用次数 +1）
 @after_model
 def my_middleware(state: AgentState, runtime: Runtime) -> Dict[str, Any] | None:
-    """
-    中间件：在模型调用后执行。
-    1. 读取上下文和状态。
-    2. 更新状态（如用户名称、渠道、大模型调用次数）。
-    """
-    # 获取上下文 (例如，用于逻辑判断，但通常不修改)
     context = runtime.context
-
-    # 从上下文获取用户名称和渠道，如果上下文为空，则从状态中获取
     if context:
-        user_name = context.get('user_name', "未知用户")
-        channel = context.get('channel', "未知渠道")
-        print(f"[after_model中间件] 获取到上下文: 用户 {user_name} 来自 {channel}")
+        user_name = context.get("user_name", "未知用户")
+        channel = context.get("channel", "未知渠道")
     else:
-        user_name = state.get('user_name', "未知用户")
-        channel = state.get('channel', "未知渠道")
-        print(f"[after_model中间件] 获取到状态: 用户 {user_name} 来自 {channel}")
-
-    # 获取并更新状态
-    call_llm_count = state.get('call_llm_count', 0)
-    print(f"[after_model中间件] 获取到状态: 当前 LLM 调用次数: {call_llm_count}")
-
-    current_llm_call_count = call_llm_count + 1
-
-    # 更新状态，状态中增加用户姓名、渠道
+        user_name = state.get("user_name", "未知用户")
+        channel = state.get("channel", "未知渠道")
     return {
         "user_name": user_name,
         "channel": channel,
-        "call_llm_count": current_llm_call_count
+        "call_llm_count": state.get("call_llm_count", 0) + 1,
     }
 
-# 4. 创建Agent
+# 4. 创建 Agent
 agent = create_agent(
     model=deepseek_llm,
     tools=[get_weather],
     middleware=[my_middleware],
     checkpointer=InMemorySaver(),
-    # context_schema= xxx # 如果定义状态使用 Pydantic 模型，这里可以指定上下文数据结构
-    state_schema=ConversationState  # 指定状态数据结构
+    state_schema=ConversationState,
 )
 
-# 5. 模拟调用
+# 5. 调用：首次传初始 State 和 context；后续同一 thread_id 可从状态继续
 config = {"configurable": {"thread_id": "session_123"}}
-
-# 第一次调用Agent，传入 Context 和初始 State
-response1 = agent.invoke(
-    {
-        "messages": [{"role": "user", "content": "北京今天天气如何？"}],
-        # 可以传入状态的初始值，也可以不传入
-        "call_llm_count": 0,
-    },
+r1 = agent.invoke(
+    {"messages": [{"role": "user", "content": "北京今天天气如何？"}], "call_llm_count": 0},
     config=config,
-    # 传入上下文，这些值在整个会话中通常保持不变
-    context={
-        "user_name": "张三",
-        "channel": "App",
-    }
+    context={"user_name": "张三", "channel": "App"},   # 整个会话通常不变
 )
+print(r1["messages"][-1].content, agent.get_state(config=config))
 
-print("response1:", response1["messages"][-1].content)
-print("当前完整状态:", agent.get_state(config=config))
-
-# 第二次调用，不传入初始状态和上下文
-print("=" * 50)
-response2 = agent.invoke(
-    {"messages": [{"role": "user", "content": "上海呢？"}]},
-    config=config,
-    # context 每次调用都要传入，如果连续会话中调用agent不传入可以通过记忆中的状态获取，前提是要设置状态
-    # context={
-    #     "user_name": "李四",
-    #     "channel": "Web",
-    # }
-)
-print("response2:", response2["messages"][-1].content)
-print("当前完整状态:", agent.get_state(config=config))
+r2 = agent.invoke({"messages": [{"role": "user", "content": "上海呢？"}]}, config=config)
+print(r2["messages"][-1].content, agent.get_state(config=config))
 ```
 
 以上代码注意点：
@@ -1026,7 +904,7 @@ print(final_response["messages"][-1].content)
 
 该代码运行结果如下：
 
-![image.png](https://fynotefile.oss-cn-zhangjiakou.aliyuncs.com/fynote/fyfile/20/1772874753031/b2bfe00b01f447029bf214e06554433e.jpg)
+![image.png](/langchain/images/ch4-memory-short-16.jpg)
 
 以上代码注意如下几点：
 
@@ -1047,8 +925,7 @@ Delete Message（消息删除）需要在与**AI大模型对话完**后决定是
 ```python
 from langchain.agents import create_agent, AgentState
 from langchain.agents.middleware import after_model
-from langchain.messages import RemoveMessage
-from langchain_core.messages import ToolMessage, AIMessage
+from langchain.messages import RemoveMessage, AIMessage
 from langchain_core.tools import tool
 from langgraph.checkpoint.memory import InMemorySaver
 from langgraph.graph.message import REMOVE_ALL_MESSAGES
@@ -1060,97 +937,54 @@ from init_llm import deepseek_llm
 
 @tool
 def get_weather(city: str) -> str:
-    """
-    获取指定城市的天气
-    Args:
-        city (str): 要查询天气的城市名称
-
-    Returns:
-        str: 包含城市天气信息的字符串
-    """
+    """获取指定城市的天气"""
     return f"{city}的天气是晴朗的，温度是25摄氏度"
 
 @tool
-def update_delete_history_state(runtime:ToolRuntime,delete_history:bool) ->Command:
-    """是否清空聊天历史记录
-    Args:
-        delete_history (bool): 是否清空聊天历史记录
-
-    Returns:
-        Command: 包含更新状态的命令
-    """
-    # 准备更新内容
-    updates = {
+def update_delete_history_state(runtime: ToolRuntime, delete_history: bool) -> Command:
+    """是否清空聊天历史记录"""
+    return Command(update={
         "delete_history": delete_history,
-        "messages": [
-            ToolMessage(
-                content=f"已更新删除聊天历史记录状态：{delete_history}",
-                tool_call_id=runtime.tool_call_id
-            )
-        ]
-    }
+        "messages": [ToolMessage(content=f"已更新删除聊天历史记录状态：{delete_history}",
+                                 tool_call_id=runtime.tool_call_id)],
+    })
 
-    return Command(update=updates)
-
-@after_model
-def delete_messages(state: AgentState, runtime: Runtime) -> dict:
-    print("当前state：", state)
-
-    # 获取删除聊天历史记录状态，决定是否清空聊天历史记录，只在最后一条消息是AIMessage时清空
-    delete_history = state.get("delete_history")
-    if delete_history:
-        # return {
-        #   "delete_history": False,
-        #   "messages": [RemoveMessage(id=m.id) for m in state["messages"],AIMessage(content="已清空聊天历史记录")]
-        # }
-        return {
-            "delete_history": False,
-            "messages":[RemoveMessage(id=REMOVE_ALL_MESSAGES),
-                        AIMessage(content="聊天历史记录已经成功删除，现在我们的对话将从新的状态开始，有什么其他我可以帮助你的吗？")]
-            }
-    return None
-
+# 自定义状态：是否需要清空历史
 class CustomState(AgentState):
     delete_history: bool
 
+# @after_model 中间件：delete_history=True 时删除全部消息，仅保留一条 AI 提示
+@after_model
+def delete_messages(state: AgentState, runtime: Runtime) -> dict:
+    if state.get("delete_history"):
+        return {
+            "delete_history": False,
+            "messages": [
+                RemoveMessage(id=REMOVE_ALL_MESSAGES),      # 清空所有历史消息
+                AIMessage(content="聊天历史记录已删除，我们重新开始，有什么可以帮您？"),
+            ],
+        }
+    return None
+
 agent = create_agent(
     model=deepseek_llm,
-    tools=[get_weather,update_delete_history_state],
+    tools=[get_weather, update_delete_history_state],
     middleware=[delete_messages],
     checkpointer=InMemorySaver(),
-    state_schema=CustomState
+    state_schema=CustomState,
 )
 
 config = {"configurable": {"thread_id": "session_001"}}
-
-# 模拟对话
-response1 = agent.invoke({
-    "messages": [{"role": "user", "content": "你好，我是张三"}],
-    "delete_history": False,
-}, config=config)
-
-print(response1["messages"][-1].content)
-
-print("***"*20)
-response2 = agent.invoke({"messages": [{"role": "user", "content": "今天北京天气好吗？"}]}, config=config)
-print(response2["messages"][-1].content)
-
-print("***"*20)
-response3 = agent.invoke({"messages": [{"role": "user", "content": "我的名字叫什么？"}]}, config=config)
-print(response3["messages"][-1].content)
-
-print("***"*20)
-response4 = agent.invoke({"messages": [{"role": "user", "content": "请给我删除聊天历史记录"}]}, config=config)
-print(response4["messages"][-1].content)
-
-print("***"*20)
-final_response = agent.invoke({"messages": [{"role": "user", "content": "我的名字叫什么？"}]}, config=config)
-print(final_response["messages"][-1].content)
+r1 = agent.invoke({"messages": [{"role": "user", "content": "你好，我是张三"}], "delete_history": False}, config=config)
+r2 = agent.invoke({"messages": [{"role": "user", "content": "我的名字叫什么？"}]}, config=config)   # 记得张三
+r3 = agent.invoke({"messages": [{"role": "user", "content": "请给我删除聊天历史记录"}]}, config=config)
+r4 = agent.invoke({"messages": [{"role": "user", "content": "我的名字叫什么？"}]}, config=config)   # 已忘记
+print(r2["messages"][-1].content, r4["messages"][-1].content)
 ```
 
 以上代码运行结果如下：
 
-![image.png](https://fynotefile.oss-cn-zhangjiakou.aliyuncs.com/fynote/fyfile/20/1772874753031/6d78eb31c0044facb4d3692bc9304568.jpg)
+![image.png](/langchain/images/ch4-memory-short-17.jpg)
 
 以上代码注意如下几点：
 
@@ -1267,17 +1101,17 @@ print(response3["messages"][-1].content)
 
 第一次对话输出结果：历史消息数没有达到5条，不进行摘要总结。
 
-![image.png](https://fynotefile.oss-cn-zhangjiakou.aliyuncs.com/fynote/fyfile/20/1772874753031/418f51a8797942178d82ded6ba86360b.jpg)
+![image.png](/langchain/images/ch4-memory-short-18.jpg)
 
 第二次对话输出结果：涉及到调用工具，会多次与大模型交互，会输出多次“before\_model\_state”/“after\_model\_state”，到消息达到5条时，保留最后2条消息，对之前消息进行摘要总结。
 
-![image.png](https://fynotefile.oss-cn-zhangjiakou.aliyuncs.com/fynote/fyfile/20/1772874753031/6977d2063e5d4e0a8394ba628e9a80ac.jpg)
+![image.png](/langchain/images/ch4-memory-short-19.jpg)
 
-![image.png](https://fynotefile.oss-cn-zhangjiakou.aliyuncs.com/fynote/fyfile/20/1772874753031/bf1c06f49e7842baac469a62c1948603.jpg)
+![image.png](/langchain/images/ch4-memory-short-20.jpg)
 
 第三次对话输出结果：消息达到5条时，保留最后2条消息，对之前消息进行摘要总结。
 
-![image.png](https://fynotefile.oss-cn-zhangjiakou.aliyuncs.com/fynote/fyfile/20/1772874753031/d9bf4049735047e59355d485a306f186.jpg)
+![image.png](/langchain/images/ch4-memory-short-21.jpg)
 
 以上代码注意如下几点：
 
@@ -1295,103 +1129,49 @@ Custom Strategies 自定义策略可以通过中间件@before\_model/@after\_mod
 ```python
 from langchain.agents import create_agent, AgentState
 from langchain.agents.middleware import after_model, before_model
-from langchain_core.messages import RemoveMessage, ToolMessage
+from langchain_core.messages import RemoveMessage, ToolMessage, SystemMessage
 from langchain_core.tools import tool
 from langgraph.checkpoint.memory import InMemorySaver
 from langgraph.graph.message import REMOVE_ALL_MESSAGES
 from langgraph.runtime import Runtime
-from langchain_core.messages import SystemMessage
 
 from init_llm import deepseek_llm, tongyi_llm
 
 @tool
 def get_weather(city: str) -> str:
-    """
-    获取指定城市的天气
-    Args:
-        city (str): 要查询天气的城市名称
-
-    Returns:
-        str: 包含城市天气信息的字符串
-    """
+    """获取指定城市的天气"""
     return f"{city}的天气是晴朗的，温度是25摄氏度"
 
 @before_model
 def print_before_model_state(state: AgentState, runtime: Runtime) -> dict | None:
-    # 打印当前消息
-    print("before_model_state：", state)
+    print("before_model_state：", state["messages"])
+    return None
 
-    messages = state["messages"]
-
-    return {"messages": messages}
-
+# 自定义摘要策略：消息数 > threshold 时，把早期消息摘要成一条 SystemMessage，保留最近 N 条
 @after_model
 def custom_summarizer(state: AgentState, runtime) -> dict | None:
-    """自定义摘要逻辑，保留最近N条消息，并对N条消息前的所有消息进行摘要
-        最后保留的最近N条消息中要保证包含完整调用工具链
-    """
-    # 打印当前消息
-    print("after_model_state：", state)
-
     messages = state["messages"]
-    # 触发摘要的阈值
-    threshold = 5
-    # 保留最近N条消息
-    max_retain = 2
+    threshold = 5     # 触发摘要的阈值
+    max_retain = 2    # 保留最近 N 条
 
-    # 如果 messages 条数达到触发摘要的阈值，那么就进行摘要处理，否则直接返回 None
     if len(messages) <= threshold:
         return None
 
-    # 最近保留N条消息的集合
     recent_messages = messages[-max_retain:]
+    # 保证最近消息的第一条不是 ToolMessage（工具调用链要完整）
+    while isinstance(recent_messages[0], ToolMessage):
+        max_retain += 1
+        recent_messages = messages[-max_retain:]
 
-    # 遍历最近保留N条消息，判断第1条消息是否是 ToolMessage, 如果是那么多往前保留1条消息, 直到第1条消息不是 ToolMessage 为止
-    while True:
-        # 获取最近保留消息中的第1条消息，判断是不是ToolMessage
-        if isinstance(recent_messages[0], ToolMessage):
-            # 如果是那么多往前保留1条消息
-            max_retain += 1
-            recent_messages = messages[-max_retain:]
-        else:
-            # 如果第一条消息不是 ToolMessage 那么就跳出循环
-            break
-
-    early_messages = messages[:-max_retain]  # 保留最近N条消息前的所有消息
-
-    # 准备摘要提示
-    summary_prompt = f"""
-        请将以下对话内容总结成一段简洁的摘要，保留重要信息和细节：
-
-        对话历史：
-        {"".join([f"{msg.type}: {msg.content}" for msg in early_messages])}
-
-        摘要要求：
-        1. 保留人物、地点、关键事件等重要信息
-        2. 保持第三人称叙述
-        3. 长度不超过200字
-        4. 使用中文总结
-
-        """
-
+    early_messages = messages[:-max_retain]
+    summary_prompt = f"""请将以下对话总结成一段简洁摘要（不超过200字，中文、第三人称）：
+{"".join(f"{msg.type}: {msg.content}" for msg in early_messages)}
+"""
     try:
-        # 调用模型生成摘要
         summary_response = tongyi_llm.invoke(summary_prompt)
-        summary_content = f"对话摘要: {summary_response.content}"
-
-        # 创建摘要消息
-        summary_message = SystemMessage(content=summary_content)
-
-        # 组合新消息列表：摘要 + 最近消息
-        new_messages = [summary_message] + recent_messages
-
-        return {
-            "messages": [
-                RemoveMessage(id=REMOVE_ALL_MESSAGES),
-                *new_messages
-            ]
-        }
-
+        summary_message = SystemMessage(content=f"对话摘要: {summary_response.content}")
+        # 用 [摘要 + 最近消息] 替换全部历史
+        return {"messages": [RemoveMessage(id=REMOVE_ALL_MESSAGES), summary_message, *recent_messages]}
     except Exception as e:
         print(f"摘要生成失败: {e}")
         return None
@@ -1404,23 +1184,14 @@ agent = create_agent(
 )
 
 config = {"configurable": {"thread_id": "session_001"}}
-
-# 模拟对话
-response1 = agent.invoke({"messages": [{"role": "user", "content": "你好，我是张三"}], }, config=config)
-print(response1["messages"][-1].content)
-
-print("***" * 20)
-response2 = agent.invoke({"messages": [{"role": "user", "content": "今天北京天气好吗？"}]}, config=config)
-print(response2["messages"][-1].content)
-
-print("***" * 20)
-response3 = agent.invoke({"messages": [{"role": "user", "content": "我的名字叫什么？"}]}, config=config)
-print(response3["messages"][-1].content)
+for q in ["你好，我是张三", "今天北京天气好吗？", "我的名字叫什么？"]:
+    r = agent.invoke({"messages": [{"role": "user", "content": q}]}, config=config)
+    print(r["messages"][-1].content)
 ```
 
 以上代码运行结果如下：
 
-![image.png](https://fynotefile.oss-cn-zhangjiakou.aliyuncs.com/fynote/fyfile/20/1772874753031/4a68923d8fdf4bfdb805050493c3b502.jpg)
+![image.png](/langchain/images/ch4-memory-short-22.jpg)
 
 以上代码注意点如下：
 

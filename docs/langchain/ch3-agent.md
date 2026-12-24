@@ -10,7 +10,7 @@
 
 在LangChain框架中，Agent（智能体）是一个**高级组件**，它通过将大型语言模型（LLM）与一系列外部工具（Tools）相结合，构建了一个能够自主推理并执行复杂任务的智能系统。其核心思想是利用**LLM作为推理引擎**（Reasoning Engine），让**模型能够动态地决定为解决用户问题所需采取的行动序列**，包括选择何种工具、以何种顺序调用，并迭代地处理工具返回的结果，直至任务完成。
 
-![image.png](https://fynotefile.oss-cn-zhangjiakou.aliyuncs.com/fynote/fyfile/20/1769154433073/e654b4e64e7243f881466fa31a6f2fc7.jpg)
+![image.png](/langchain/images/ch3-agent-01.jpg)
 
 简单来说，一个Agent不再仅仅是生成文本的模型，而是一个具备“**思考-行动-观察**”循环的自主工作者。当用户提出一个复杂需求时，Agent会像人类一样，先理解任务、规划步骤、使用合适的工具（如搜索网络、查询数据库、执行计算）获取信息，最后综合所有信息给出最终答案。
 
@@ -20,7 +20,7 @@ Agent的核心工作原理遵循**ReAct**（Reasoning + Acting，推理+行动�
 
 以下是一个具体的ReAct循环示例，演示Agent如何解决“找出当前最流行的无线耳机并检查库存”的任务。
 
-![image.png](https://fynotefile.oss-cn-zhangjiakou.aliyuncs.com/fynote/fyfile/20/1769154433073/9b1d6b8a99bf4337baf370d9221f2989.jpg)
+![image.png](/langchain/images/ch3-agent-02.jpg)
 
 **1) 输入解析与初始推理**
 
@@ -113,7 +113,7 @@ print(resp)
 
 运行结果如下：
 
-![image.png](https://fynotefile.oss-cn-zhangjiakou.aliyuncs.com/fynote/fyfile/20/1769154433073/bee15a36cd2f4eaabe599feb9af08776.jpg)
+![image.png](/langchain/images/ch3-agent-03.jpg)
 
 注意：
 
@@ -199,7 +199,7 @@ print(agent.invoke({"messages": [{"role": "user", "content": "获取当前位置
 
 以上代码运行结果如下,可以看到每次调用模型前都会执行“dynamic\_model\_selection”方法，根据对话消息条数进行模型选择。
 
-![image.png](https://fynotefile.oss-cn-zhangjiakou.aliyuncs.com/fynote/fyfile/20/1769154433073/a5be5494fc6d4e96bff582beab4027de.jpg)
+![image.png](/langchain/images/ch3-agent-04.jpg)
 
 注意：
 
@@ -278,7 +278,7 @@ for msg in resp["messages"]:
 
 以上代码执行后，格式化结果如下：
 
-![image.png](https://fynotefile.oss-cn-zhangjiakou.aliyuncs.com/fynote/fyfile/20/1769154433073/f8ee0c63a1514ee78d02c5ec88681782.jpg)
+![image.png](/langchain/images/ch3-agent-05.jpg)
 
 ## 3.3. **提示词（Prompt）**
 
@@ -342,115 +342,56 @@ if __name__ == '__main__':
 ```python
 from langchain.agents import create_agent
 from langchain.agents.middleware import dynamic_prompt, ModelRequest
-from langchain_core.tools import BaseTool, tool
+from langchain_core.tools import tool
 from typing import TypedDict
 import json
 
 from init_llm import deepseek_llm
 
-# 工具1：模拟查询订单信息
 @tool
 def query_order_info(order_id: str) -> str:
-    """根据订单ID查询订单的详细信息，包括状态、商品列表和创建时间。"""
-    # 模拟数据库查询结果
+    """根据订单ID查询订单的详细信息"""
     order_database = {
         "ORD123456": {"status": "已发货", "items": ["手机X1"], "create_time": "2025-01-15"},
-        "ORD654321": {"status": "待付款", "items": ["耳机Y1"], "create_time": "2025-01-18"}
+        "ORD654321": {"status": "待付款", "items": ["耳机Y1"], "create_time": "2025-01-18"},
     }
     order_data = order_database.get(order_id)
-    if order_data:
-        return json.dumps(order_data, ensure_ascii=False)
-    else:
-        return f"错误：未找到订单 {order_id}。"
+    return json.dumps(order_data, ensure_ascii=False) if order_data else f"错误：未找到订单 {order_id}。"
 
-# 工具2：模拟检索常见问题解答
 @tool
 def search_faq(keyword: str) -> str:
-    """根据关键词从知识库中检索相关的政策条款或解决方案。"""
-    # 模拟FAQ知识库
-    faq_knowledge_base = {
-        "退货": "支持7天无理由退货，商品需完好且包装齐全。",
-        "保修": "电子产品享受1年免费保修服务。",
-        "发货": "下单后48小时内发货，偏远地区可能延迟。"
-    }
-    # 简单关键词匹配
-    for topic, answer in faq_knowledge_base.items():
-        if topic in keyword:
-            return answer
-    return f"未找到与'{keyword}'直接相关的政策，请尝试其他关键词或联系人工客服。"
+    """根据关键词从知识库中检索相关的政策条款或解决方案"""
+    faq = {"退货": "支持7天无理由退货。", "保修": "电子产品享受1年免费保修。", "发货": "下单后48小时内发货。"}
+    return next((ans for k, ans in faq.items() if k in keyword), f"未找到与'{keyword}'相关的政策。")
 
-# 定义运行时上下文的数据结构
+# 运行时上下文：query_type 决定"角色"和回答策略
 class AgentContext(TypedDict):
-    query_type: str  # 用于动态判断问题类型，例如 'normal'（普通用户） 或 'vip'（vip用户）
+    query_type: str    # 'normal' 普通用户 / 'vip' VIP 用户
 
-# 动态提示词中间件：根据问题类型调整Agent的“角色”和回答策略
 @dynamic_prompt
 def dynamic_support_prompt(request: ModelRequest) -> str:
-    """
-    根据 query_type 生成不同的系统提示词。
-    """
-    # print("request:", request)
     query_type = request.runtime.context.get("query_type", "normal")
-    base_instruction = "你是一名专业的电商客服助手。请根据工具查询结果，准确、清晰地回答用户问题。"
-
+    base = "你是一名专业的电商客服助手。请根据工具查询结果，准确、清晰地回答用户问题。"
     if query_type == "vip":
-        # 针对复杂或需要升级处理的问题
-        return f"""{base_instruction}
-                当前角色：高级支持专员
-                工作要求：
-                1.深度分析：仔细分析用户描述，识别潜在的根本问题。
-                2.精准分类：将问题明确归类（如“物流问题”、“产品质量”、“售后申请”）。
-                3.方案规划：若工具能解决，提供具体步骤；若需人工，明确告知后续流程。
-                请使用更专业、严谨的语言。
-                """
-    else:
-        # 针对常规客服问题
-        return f"""{base_instruction}
-                当前角色：一线客服助手
-                工作要求：
-                1.快速响应：优先使用工具获取订单/政策信息。
-                2.直接解答：对于明确问题（如退货、物流），直接给出基于知识的答案。
-                3.简洁友好：回复要简单明了，避免复杂术语。
-                保持友好和高效的沟通风格。
-                """
+        return f"""{base}
+当前角色：高级支持专员
+1. 深度分析问题根因；2. 精准分类；3. 给出方案规划；使用更专业、严谨的语言。"""
+    return f"""{base}
+当前角色：一线客服助手
+1. 快速响应，优先用工具查订单/政策；2. 直接解答；3. 简洁友好，避免复杂术语。"""
 
 if __name__ == "__main__":
-    """创建客服助手Agent"""
-    # 创建带有动态提示词中间件的Agent
     agent = create_agent(
         model=deepseek_llm,
-        tools=[query_order_info, search_faq], # 工具列表
-        middleware=[dynamic_support_prompt],  # 挂载动态提示词中间件
-        context_schema=AgentContext  # 关联上下文schema
+        tools=[query_order_info, search_faq],
+        middleware=[dynamic_support_prompt],    # 挂载动态提示词中间件
+        context_schema=AgentContext,            # 关联上下文 schema
     )
-
-    """演示动态提示词效果"""
-    # user_query = "我的订单ORD123456还没收到，包装破损了怎么办？"
     user_query = "我的订单ORD654321已签收，但是物品坏了怎么办？"
-    print(f"用户问题：{user_query}\n")
-
-    print("场景一：普通客服模式 (query_type: 'normal')")
-    result_normal = agent.invoke(
-        {"messages": [{"role": "user", "content": user_query}]},
-        context={"query_type": "normal"}  # 标准模式
-    )
-
-    # print("result_normal:", result_normal)
-    # 提取Agent的最后一条回复
-    final_response_normal = result_normal["messages"][-1].content
-    print(final_response_normal)
-
-    print("\n" + "="*50)
-
-    print("场景二：VIP模式 (query_type: 'vip')")
-    result_vip = agent.invoke(
-        {"messages": [{"role": "user", "content": user_query}]},
-        context={"query_type": "vip"}
-    )
-    # print("result_vip:", result_vip)
-    # 提取Agent的最后一条回复
-    final_response_vip = result_vip["messages"][-1].content
-    print(final_response_vip)
+    # 同一问题、不同 context → 不同系统提示词
+    r_normal = agent.invoke({"messages": [{"role": "user", "content": user_query}]}, context={"query_type": "normal"})
+    r_vip = agent.invoke({"messages": [{"role": "user", "content": user_query}]}, context={"query_type": "vip"})
+    print(r_normal["messages"][-1].content, "\n", r_vip["messages"][-1].content)
 ```
 
 以上代码运行结果如下：
@@ -661,107 +602,48 @@ from langchain_core.tools import tool
 import json
 from init_llm import deepseek_llm
 
-# 1.定义复杂的工单查询参数模型
+# 1. 用 Pydantic 模型定义复杂查询参数（含描述、枚举、校验器）
 class TicketQueryInput(BaseModel):
     """工单查询输入参数 - 支持多种筛选条件"""
-    ticket_id: Optional[str] = Field(
-        default=None,
-        description="工单ID"
-    )
-    assigner: Optional[str] = Field(
-        default=None,
-        description="负责人姓名"
-    )
-    status: Optional[Literal["open", "in_progress", "resolved", "closed"]] = Field(
-        default=None,
-        description="工单状态: open(待处理), in_progress(处理中), resolved(已解决), closed(已关闭)"
-    )
-    priority: Optional[Literal["low", "medium", "high", "urgent"]] = Field(
-        default=None,
-        description="优先级: low(低), medium(中), high(高), urgent(紧急)"
-    )
+    ticket_id: Optional[str] = Field(default=None, description="工单ID")
+    assigner: Optional[str] = Field(default=None, description="负责人姓名")
+    status: Optional[Literal["open", "in_progress", "resolved", "closed"]] = Field(default=None, description="工单状态")
+    priority: Optional[Literal["low", "medium", "high", "urgent"]] = Field(default=None, description="优先级")
 
     @field_validator("ticket_id")
     def convert_ticket_id_to_upper(cls, v: Optional[str]) -> Optional[str]:
         """将工单ID转换为大写"""
         return v.upper() if v else None
 
-# 2. 使用@tool装饰器定义工具，并通过args_schema指定参数模型
+# 2. 通过 args_schema 指定参数模型
 @tool(args_schema=TicketQueryInput)
-def query_tickets(
-        ticket_id: Optional[str] = None,
-        assigner: Optional[str] = None,
-        status: Optional[str] = None,
-        priority: Optional[str] = None,
-) -> str:
-    """
-    查询工单系统，支持多条件筛选。
+def query_tickets(ticket_id: Optional[str] = None, assigner: Optional[str] = None,
+                  status: Optional[str] = None, priority: Optional[str] = None) -> str:
+    """查询工单系统，支持多条件筛选。"""
+    mock_tickets_db = [
+        {"ticket_id": "TK2025012001", "assigner": "张三", "title": "登录页面加载缓慢", "status": "open", "priority": "low"},
+        {"ticket_id": "TK2025012002", "assigner": "李四", "title": "用户头像上传失败", "status": "open", "priority": "medium"},
+        {"ticket_id": "TK2025011901", "assigner": "张三", "title": "支付成功通知未发送", "status": "resolved", "priority": "high"},
+        {"ticket_id": "TK2025011902", "assigner": "马六", "title": "订单查询接口返回空值", "status": "closed", "priority": "high"},
+    ]
+    filtered = mock_tickets_db
+    if ticket_id:
+        filtered = [t for t in filtered if t["ticket_id"] == ticket_id]
+    if assigner:
+        filtered = [t for t in filtered if t["assigner"] == assigner]
+    if status:
+        filtered = [t for t in filtered if t["status"] == status]
+    if priority:
+        filtered = [t for t in filtered if t["priority"] == priority]
+    if not filtered:
+        return "未找到符合条件的工单"
+    return json.dumps({"total_count": len(filtered), "tickets": filtered}, ensure_ascii=False, indent=2)
 
-    此工具用于从工单管理系统中检索符合特定条件的工单信息。
-    至少需要提供一个筛选条件，否则返回最近创建的工单。
-    """
-    try:
-        # 模拟一个简单的工单数据库
-        mock_tickets_db = [
-            {"ticket_id": "TK2025012001", "assigner": "张三", "title": "登录页面加载缓慢", "status": "open", "priority": "low"},
-            {"ticket_id": "TK2025012002", "assigner": "李四", "title": "用户头像上传失败", "status": "open", "priority": "medium"},
-            {"ticket_id": "TK2025011901", "assigner": "张三", "title": "支付成功通知未发送", "status": "resolved", "priority": "high"},
-            {"ticket_id": "TK2025011902", "assigner": "马六", "title": "订单查询接口返回空值", "status": "closed", "priority": "high"},
-        ]
-
-        filtered_tickets = mock_tickets_db
-
-        if ticket_id:
-            filtered_tickets = [t for t in filtered_tickets if t["ticket_id"] == ticket_id]
-
-        if assigner:
-            filtered_tickets = [t for t in filtered_tickets if t["assigner"] == assigner]
-
-        if status:
-            filtered_tickets = [t for t in filtered_tickets if t["status"] == status]
-
-        if priority:
-            filtered_tickets = [t for t in filtered_tickets if t["priority"] == priority]
-
-        if not filtered_tickets:
-            return "未找到符合条件的工单"
-
-        # 格式化返回结果
-        result = {
-            "total_count": len(filtered_tickets),
-            "tickets": filtered_tickets
-        }
-
-        return json.dumps(result, ensure_ascii=False, indent=2)
-
-    except Exception as e:
-        return f"查询工单时发生错误: {str(e)}"
-
-# 3.创建智能体
-agent = create_agent(
-    model=deepseek_llm,
-    tools=[query_tickets],
-    system_prompt="你是一个助手，你可以查询工单系统的工单信息。",
-)
-
-# 4. 测试智能体
-# 4.1 测试基本功能
-# response1 = agent.invoke({"messages": [{"role": "user", "content": "请帮我查一下TK2025012001工单的详细信息"}]})
-# print("response1 content", response1["messages"][-1].content)
-#
-# response2 = agent.invoke({"messages": [{"role": "user", "content": "请帮我查一下张三负责的工单"}]})
-# print("response2 content", response2["messages"][-1].content)
-#
-# response3 = agent.invoke({"messages": [{"role": "user", "content": "请帮我查一下所有高优先级的工单"}]})
-# print("response3 content", response3["messages"][-1].content)
-#
-# response4 = agent.invoke({"messages": [{"role": "user", "content": "请帮我查一下所有关闭工单"}]})
-# print("response4 content", response4["messages"][-1].content)
-
-# 4.2 测试 Pydantic 参数验证
-response5 = agent.invoke({"messages": [{"role": "user", "content": "请帮我查一下tk2025012001工单的详细信息"}]})
-print(response5)
-print("response5 content", response5["messages"][-1].content)
+# 3. 创建并测试（小写 tk 会被 field_validator 转大写 → 能查到）
+agent = create_agent(model=deepseek_llm, tools=[query_tickets],
+                     system_prompt="你是一个助手，你可以查询工单系统的工单信息。")
+response = agent.invoke({"messages": [{"role": "user", "content": "请帮我查一下tk2025012001工单的详细信息"}]})
+print(response["messages"][-1].content)
 ```
 
 以上代码注意如下问题：
@@ -792,97 +674,44 @@ from langchain_core.tools import tool
 import json
 from init_llm import deepseek_llm
 
-# 1. 直接使用JSON Schema字典定义复杂的查询参数
+# 1. 直接用 JSON Schema 字典定义参数（无需 Pydantic 类）
 book_query_schema = {
     "type": "object",
     "properties": {
-        "title_keyword": {
-            "type": "string",
-            "description": "图书标题关键词，支持模糊匹配"
-        },
-        "author": {
-            "type": "string",
-            "description": "图书作者姓名"
-        },
-        "category": {
-            "type": "string",
-            "enum": ["技术", "文学", "历史", "科学", "经济学", "传记"],
-            "description": "图书分类"
-        }
+        "title_keyword": {"type": "string", "description": "图书标题关键词，支持模糊匹配"},
+        "author": {"type": "string", "description": "图书作者姓名"},
+        "category": {"type": "string", "enum": ["技术", "文学", "历史", "科学", "经济学", "传记"],
+                     "description": "图书分类"},
     },
-    "required": [], # 至少需要提供标题关键词、作者或分类中的一个条件，所以这里为空
+    "required": [],
 }
 
-# 2. 使用@tool装饰器定义工具，并通过args_schema指定JSON Schema
+# 2. args_schema 指定 JSON Schema
 @tool(args_schema=book_query_schema)
-def query_books(title_keyword: str = None,
-                author: str = None,
-                category: str = None) -> str:
-    """
-    根据多种条件查询企业图书库中的图书信息。
+def query_books(title_keyword: str = None, author: str = None, category: str = None) -> str:
+    """根据多种条件查询企业图书库中的图书信息。"""
+    mock_books_db = [
+        {"book_id": "BK1001", "title": "人工智能导论", "author": "张明", "category": "技术"},
+        {"book_id": "BK1003", "title": "中国近代史", "author": "王伟", "category": "历史"},
+        {"book_id": "BK1004", "title": "红楼梦", "author": "曹雪芹", "category": "文学"},
+        {"book_id": "BK1007", "title": "Python编程基础", "author": "王丽", "category": "技术"},
+    ]
+    filtered = mock_books_db
+    if title_keyword:
+        filtered = [b for b in filtered if title_keyword.lower() in b["title"].lower()]
+    if author:
+        filtered = [b for b in filtered if b["author"] == author]
+    if category:
+        filtered = [b for b in filtered if b["category"] == category]
+    if not filtered:
+        return "未找到符合条件的图书。"
+    return json.dumps({"total_count": len(filtered), "books": filtered}, ensure_ascii=False, indent=2)
 
-    此工具用于从企业图书管理系统中检索图书。
-    至少需要提供标题关键词、作者或分类中的一个条件。
-    """
-    try:
-        # 模拟一个简单的图书数据库
-        mock_books_db = [
-            {"book_id": "BK1001", "title": "人工智能导论", "author": "张明", "category": "技术"},
-            {"book_id": "BK1002", "title": "机器学习实战", "author": "李华", "category": "技术"},
-            {"book_id": "BK1003", "title": "中国近代史", "author": "王伟", "category": "历史"},
-            {"book_id": "BK1004", "title": "红楼梦", "author": "曹雪芹", "category": "文学"},
-            {"book_id": "BK1005", "title": "经济学原理", "author": "刘强", "category": "经济学"},
-            {"book_id": "BK1006", "title": "文学导论", "author": "张明", "category": "文学"},
-            {"book_id": "BK1007", "title": "Python编程基础", "author": "王丽", "category": "技术"}
-        ]
-
-        filtered_books = mock_books_db
-
-        # 根据条件过滤图书
-        if title_keyword:
-            filtered_books = [book for book in filtered_books if title_keyword.lower() in book["title"].lower()]
-        if author:
-            filtered_books = [book for book in filtered_books if book["author"] == author]
-        if category:
-            filtered_books = [book for book in filtered_books if book["category"] == category]
-
-        if not filtered_books:
-            return "未找到符合条件的图书。"
-
-        # 格式化返回结果
-        result = {
-            "total_count": len(filtered_books),
-            "books": filtered_books
-        }
-
-        return json.dumps(result, ensure_ascii=False, indent=2)
-
-    except Exception as e:
-        return f"查询图书时发生错误: {str(e)}"
-
-# 3. 创建智能体
-agent = create_agent(
-    model=deepseek_llm,
-    tools=[query_books],
-    system_prompt="你是一个企业图书管理员，可以帮助员工查询图书信息。",
-)
-
-# 4. 测试智能体
-# 测试1：按图书种类精确查询
-response1 = agent.invoke({"messages": [{"role": "user", "content": "请帮我查一下历史类图书"}]})
-print("=== 测试1：按图书种类精确查询 ===")
-print(response1["messages"][-1].content)
-
-# 测试2：多条件组合查询
-response2 = agent.invoke({"messages": [{"role": "user", "content": "我想找张明写的技术类图书"}]})
-print(response2)
-print("\n=== 测试2：多条件组合查询 ===")
-print(response2["messages"][-1].content)
-
-# 测试3：关键词模糊查询
-response3 = agent.invoke({"messages": [{"role": "user", "content": "搜索包含'Python'关键词的图书"}]})
-print("\n=== 测试3：关键词模糊查询 ===")
-print(response3["messages"][-1].content)
+# 3. 创建并多条件测试
+agent = create_agent(model=deepseek_llm, tools=[query_books],
+                     system_prompt="你是一个企业图书管理员，可以帮助员工查询图书信息。")
+response = agent.invoke({"messages": [{"role": "user", "content": "我想找张明写的技术类图书"}]})
+print(response["messages"][-1].content)
 ```
 
 代码运行结果如下：
@@ -1058,7 +887,7 @@ print(response["messages"][-1].content)
 
 代码运行结果：
 
-![image.png](https://fynotefile.oss-cn-zhangjiakou.aliyuncs.com/fynote/fyfile/20/1769154433073/7bee3e7d925d4262b2ec317b0d3f9132.jpg)
+![image.png](/langchain/images/ch3-agent-06.jpg)
 
 **案例二：通过大模型查询/更新工单操作，使用@wrap\_tool\_call处理错误。**
 
@@ -1072,120 +901,58 @@ import random
 
 from init_llm import deepseek_llm
 
-# 模拟工单数据库
 TICKET_DATABASE = {
     "T001": {"title": "登录问题", "status": "处理中", "assignee": "张三"},
     "T002": {"title": "支付失败", "status": "已解决", "assignee": "李四"},
-    "T003": {"title": "页面加载慢", "status": "待处理", "assignee": "王五"}
+    "T003": {"title": "页面加载慢", "status": "待处理", "assignee": "王五"},
 }
 
 @tool
 def query_ticket(ticket_id: str) -> str:
-    """
-    根据工单ID查询工单详情
-    Args:
-        ticket_id (str): 工单ID
-    Returns:
-        str: 工单详情的JSON字符串
-    """
-    # 模拟网络不稳定：50%概率失败
-    if random.random() < 0.5:
+    """根据工单ID查询工单详情"""
+    if random.random() < 0.5:                       # 模拟网络故障
         raise ConnectionError("数据库连接超时，请稍后重试")
-
     if ticket_id not in TICKET_DATABASE:
         raise ToolException(f"工单ID {ticket_id} 不存在")
-
-    ticket = TICKET_DATABASE[ticket_id]
-    return json.dumps(ticket, ensure_ascii=False, indent=2)
+    return json.dumps(TICKET_DATABASE[ticket_id], ensure_ascii=False, indent=2)
 
 @tool
 def update_ticket_status(ticket_id: str, new_status: str) -> str:
-    """
-    更新工单状态
-    Args:
-        ticket_id (str): 工单ID
-        new_status (str): 工单新状态
-    Returns:
-        str: 更新成功的消息
-    """
+    """更新工单状态"""
     valid_statuses = ["待处理", "处理中", "已解决", "已关闭"]
-
     if ticket_id not in TICKET_DATABASE:
         raise ToolException(f"工单ID {ticket_id} 不存在")
-
     if new_status not in valid_statuses:
         raise ToolException(f"状态必须是: {', '.join(valid_statuses)}")
-
-    # 模拟权限检查失败
-    if random.random() < 0.2:
+    if random.random() < 0.2:                       # 模拟权限检查失败
         raise PermissionError("权限不足：只有管理员可以关闭工单")
-
     TICKET_DATABASE[ticket_id]["status"] = new_status
     return f"工单 {ticket_id} 状态已更新为: {new_status}"
 
-# 分层错误处理中间件
+# 分层错误处理中间件：按错误类型返回不同的 ToolMessage 指导信息
 @wrap_tool_call
 def intelligent_error_handler(request, handler):
-    """智能错误处理：根据错误类型返回不同的指导信息"""
     try:
         return handler(request)
     except ConnectionError as e:
-        return ToolMessage(
-            content=f"系统暂时繁忙：{str(e)}。建议您稍后重试此操作。",
-            tool_call_id=request.tool_call["id"]
-        )
+        return ToolMessage(content=f"系统暂时繁忙：{e}。建议稍后重试。", tool_call_id=request.tool_call["id"])
     except PermissionError as e:
-        return ToolMessage(
-            content=f"权限限制：{str(e)}。如需执行此操作，请联系管理员。",
-            tool_call_id=request.tool_call["id"]
-        )
+        return ToolMessage(content=f"权限限制：{e}。请联系管理员。", tool_call_id=request.tool_call["id"])
     except ToolException as e:
-        return ToolMessage(
-            content=f"输入验证失败：{str(e)}。请检查输入参数是否正确。",
-            tool_call_id=request.tool_call["id"]
-        )
+        return ToolMessage(content=f"输入验证失败：{e}。请检查参数。", tool_call_id=request.tool_call["id"])
     except Exception as e:
-        return ToolMessage(
-            content=f"意外错误：{str(e)}。技术团队已收到通知，请稍后重试。",
-            tool_call_id=request.tool_call["id"]
-        )
+        return ToolMessage(content=f"意外错误：{e}。技术团队已收到通知。", tool_call_id=request.tool_call["id"])
 
-# 创建智能体
 agent = create_agent(
     model=deepseek_llm,
     tools=[query_ticket, update_ticket_status],
     middleware=[intelligent_error_handler],
-    system_prompt="""你是企业客服工单系统助手，可以帮助用户查询和更新工单状态。
-    当工具调用失败时，你会收到明确的错误提示，请根据错误类型给予用户相应的指导。"""
+    system_prompt="你是企业客服工单系统助手，工具失败时根据错误类型给用户相应指导。",
 )
 
-# 测试用例
-def test_error():
-    """测试各种错误场景"""
-    test_cases = [
-        "查询工单T999的详情",  # 不存在的工单ID
-        "把工单T001状态更新为完结状态",  # 无效状态
-        "查询工单T001的详情",  # 正常查询（可能触发随机错误）
-        "关闭工单T002"  # 权限相关操作
-    ]
-
-    for query in test_cases:
-        try:
-            print("=" * 50)
-            response = agent.invoke({
-                "messages": [{"role": "user", "content": query}]
-            })
-
-            print(f"用户查询: {query}")
-            # 提取最后一条消息内容
-            result = response["messages"][-1]
-            print(f"助手回复: {result.content}")
-
-        except Exception as e:
-            print(f"系统异常: {e}")
-
-if __name__ == "__main__":
-    test_error()
+for query in ["查询工单T999的详情", "把工单T001状态更新为完结状态", "查询工单T001的详情", "关闭工单T002"]:
+    response = agent.invoke({"messages": [{"role": "user", "content": query}]})
+    print(query, "->", response["messages"][-1].content)
 ```
 
 代码运行结果如下：
@@ -1383,77 +1150,46 @@ from langchain.tools import tool
 
 from init_llm import deepseek_llm
 
-# 定义工具
 @tool
 def search_customer_database(query: str) -> str:
-    """
-    在客户数据库中搜索信息
-    Args:
-        query (str): 客户查询字符串，例如 "张三" 或 "李四"
-    Returns:
-        str: 客户记录字符串，包含客户姓名、等级、最近购买日期和累计消费
-    """
-    # 模拟数据库查询结果
-    if "张三" in query.lower():
+    """在客户数据库中搜索信息"""
+    if "张三" in query:
         return "客户记录：张三，VIP客户，最近购买日期：2024-01-15，累计消费：$15,000"
-    elif "李四" in query.lower():
-        return "客户记录：李四，普通客户，最近购买日期：2023-12-20，累计消费：$3,200"
-    else:
-        return f"关于客户{query}，无记录"
+    return f"关于客户{query}，无记录"
 
 @tool
 def send_email(customer: str) -> str:
-    """
-    发送感谢邮件
-    Args:
-        customer (str): 客户名称，例如 "张三" 或 "李四"
-    Returns:
-        str: 确认消息，包含已发送的客户名称
-    """
+    """发送感谢邮件"""
     return f"已向 {customer} 发送感谢邮件"
 
-# 定义Pydantic Schema
+# 定义结构化输出 Schema
 class CustomerAnalysis(BaseModel):
     """客户分析报告"""
     customer_name: str = Field(None, description="客户姓名")
-    customer_tier: Literal["潜在客户", "普通客户", "VIP客户", "流失风险"] = Field("潜在客户", description="客户等级,只能是潜在客户、普通客户、VIP客户或流失风险")
+    customer_tier: Literal["潜在客户", "普通客户", "VIP客户", "流失风险"] = Field("潜在客户", description="客户等级")
     recent_activity: str = Field(None, description="最近活动")
     spending_level: Literal["低", "中", "高"] = Field(None, description="消费水平")
     send_email: bool = Field(False, description="是否已发送感谢邮件")
 
-    @field_validator('spending_level')
+    @field_validator("spending_level")
     def validate_spending(cls, v):
         if v not in ["低", "中", "高"]:
             raise ValueError('消费水平必须是"低"、"中"或"高"')
         return v
 
-# 创建智能体
 agent = create_agent(
     model=deepseek_llm,
-    system_prompt=SystemMessage(content=""
-                                        "请分析指定客户的情况："
-                                        "1. 先搜索客户数据库了解最新情况 "
-                                        "2. 如果是VIP客户，则发送感谢邮件 "
-                                        "3. 基于搜索结果生成结构化分析报告 "
-                                        "4. 如果用户提问与客户记录无关或找不到客户信息，则返回空对象，不发送感谢邮件"
-                                        ),
+    system_prompt=SystemMessage(content=(
+        "请分析指定客户的情况：1. 先搜索客户数据库；2. 如果是VIP客户则发送感谢邮件；"
+        "3. 生成结构化分析报告；4. 找不到客户信息则返回空对象且不发邮件"
+    )),
     tools=[search_customer_database, send_email],
-    response_format=ToolStrategy(CustomerAnalysis)
+    response_format=ToolStrategy(CustomerAnalysis),   # 用工具调用方式产出结构化结果
 )
 
-# 执行分析
-result = agent.invoke({
-    "messages": [{"role": "user","content": "请分析客户张三"}]
-    # "messages": [{"role": "user","content": "请分析客户李四"}]
-    # "messages": [{"role": "user","content": "请分析客户王五"}]
-    # "messages": [{"role": "user","content": "今天天气如何"}]
-})
-
-# 处理结果
-print("result:", result)
+result = agent.invoke({"messages": [{"role": "user", "content": "请分析客户张三"}]})
 if "structured_response" in result:
-    analysis = result["structured_response"]
-    print(analysis)
+    print(result["structured_response"])
 ```
 
 以上代码运行结果：
@@ -1552,7 +1288,7 @@ if "structured_response" in result:
 
 以上代码运行结果：
 
-![image.png](https://fynotefile.oss-cn-zhangjiakou.aliyuncs.com/fynote/fyfile/20/1769154433073/4753b119e08a433ebcc3a522462d79e5.jpg)
+![image.png](/langchain/images/ch3-agent-07.jpg)
 
 注意：
 
@@ -1644,7 +1380,7 @@ if "structured_response" in result:
 
 代码运行结果：
 
-![image.png](https://fynotefile.oss-cn-zhangjiakou.aliyuncs.com/fynote/fyfile/20/1769154433073/0d3af8043ee8415d9b535859dca50138.jpg)
+![image.png](/langchain/images/ch3-agent-08.jpg)
 
 注意：
 
@@ -1660,112 +1396,60 @@ Agent使用JsonSchema类型Schema结构化输出代码实现：
 
 ```python
 from langchain_core.messages import SystemMessage
-from typing import Literal
 from langchain.agents import create_agent
 from langchain.agents.structured_output import ToolStrategy
 from langchain.tools import tool
 
 from init_llm import deepseek_llm
 
-# 定义工具
 @tool
 def search_customer_database(query: str) -> str:
-    """
-    在客户数据库中搜索信息
-    Args:
-        query (str): 客户查询字符串，例如 "张三" 或 "李四"
-    Returns:
-        str: 客户记录字符串，包含客户姓名、等级、最近购买日期和累计消费
-    """
-    # 模拟数据库查询结果
+    """在客户数据库中搜索信息"""
     if "张三" in query.lower():
         return "客户记录：张三，VIP客户，最近购买日期：2024-01-15，累计消费：$15,000"
     elif "李四" in query.lower():
         return "客户记录：李四，普通客户，最近购买日期：2023-12-20，累计消费：$3,200"
-    else:
-        return f"关于客户{query}，无记录"
+    return f"关于客户{query}，无记录"
 
 @tool
 def send_email(customer: str) -> str:
-    """
-    发送感谢邮件
-    Args:
-        customer (str): 客户名称，例如 "张三" 或 "李四"
-    Returns:
-        str: 确认消息，包含已发送的客户名称
-    """
+    """发送感谢邮件"""
     return f"已向 {customer} 发送感谢邮件"
 
-# 定义 JSON Schema 替代 Pydantic 模型
+# 用 JSON Schema 字典替代 Pydantic 模型
 customer_analysis_schema = {
     "title": "CustomerAnalysis",
     "type": "object",
     "description": "客户分析报告",
     "properties": {
-        "customer_name": {
-            "type": "string",
-            "default": "",
-            "description": "客户姓名"
-        },
-        "customer_tier": {
-            "type": "string",
-            "enum": ["潜在客户", "普通客户", "VIP客户", "流失风险"],
-            "default": "潜在客户",
-            "description": "客户等级"
-        },
-        "recent_activity": {
-            "type": "string",
-            "default": "",
-            "description": "最近活动"
-        },
-        "spending_level": {
-            "type": "string",
-            "enum": ["低", "中", "高"],
-            "default": "低",
-            "description": "消费水平"
-        },
-        "send_email": {
-            "type": "boolean",
-            "default": False,
-            "description": "是否已发送感谢邮件"
-        }
+        "customer_name": {"type": "string", "default": "", "description": "客户姓名"},
+        "customer_tier": {"type": "string", "enum": ["潜在客户", "普通客户", "VIP客户", "流失风险"],
+                          "default": "潜在客户", "description": "客户等级"},
+        "recent_activity": {"type": "string", "default": "", "description": "最近活动"},
+        "spending_level": {"type": "string", "enum": ["低", "中", "高"], "default": "低", "description": "消费水平"},
+        "send_email": {"type": "boolean", "default": False, "description": "是否已发送感谢邮件"},
     },
-    # 所有字段都是必须输出的
-    "required": ["customer_name", "customer_tier", "recent_activity", "spending_level"]
+    "required": ["customer_name", "customer_tier", "recent_activity", "spending_level"],
 }
 
-# 创建智能体（使用 JSON Schema结构化输出）
 agent = create_agent(
     model=deepseek_llm,
-    system_prompt=SystemMessage(content=""
-                                        "请分析指定客户的情况："
-                                        "1. 先搜索客户数据库了解最新情况 "
-                                        "2. 如果是VIP客户，则发送感谢邮件 "
-                                        "3. 基于搜索结果生成结构化分析报告 "
-                                        "4. 如果用户提问与客户记录无关或找不到客户信息，则返回空对象，不发送感谢邮件"
-                                ),
+    system_prompt=SystemMessage(content=(
+        "请分析指定客户的情况：1. 先搜索客户数据库；2. 如果是VIP客户则发送感谢邮件；"
+        "3. 生成结构化分析报告；4. 找不到客户信息则返回空对象且不发邮件"
+    )),
     tools=[search_customer_database, send_email],
-    response_format=ToolStrategy(customer_analysis_schema)  # 直接传入 JSON Schema
+    response_format=ToolStrategy(customer_analysis_schema),   # 直接传入 JSON Schema
 )
 
-# 执行分析
-result = agent.invoke({
-    # "messages": [{"role": "user","content": "请分析客户张三"}]
-    # "messages": [{"role": "user","content": "请分析客户李四"}]
-    # "messages": [{"role": "user","content": "请分析客户王五"}]
-    "messages": [{"role": "user","content": "今天天气如何"}]
-})
-
-# 处理结果
-print("result:", result)
+result = agent.invoke({"messages": [{"role": "user", "content": "请分析客户张三"}]})
 if "structured_response" in result:
-    analysis = result["structured_response"]
-    print(analysis)
+    print(result["structured_response"])
 ```
 
 代码运行输出结果如下：
 
-![image.png](https://fynotefile.oss-cn-zhangjiakou.aliyuncs.com/fynote/fyfile/20/1769154433073/bf9cb5bc46d6447ca6585e5d2c977075.jpg)
+![image.png](/langchain/images/ch3-agent-09.jpg)
 
 注意以上代码中定义json\_schema的时候指定的title, description, type, properties, required是是遵循 JSON Schema 规范的标准关键字，是固定写法。几个关键字的解释如下：
 
@@ -1828,7 +1512,7 @@ print(result["structured_response"])
 
 使用自定义工具消息和不使用自定义工具消息结果区别如下：
 
-![image.png](https://fynotefile.oss-cn-zhangjiakou.aliyuncs.com/fynote/fyfile/20/1769154433073/e21107bc981e4f51aea7322acc3ee45a.jpg)
+![image.png](/langchain/images/ch3-agent-10.jpg)
 
 #### **3.5.2.3. ToolStrategy错误处理**
 
@@ -1892,11 +1576,11 @@ print(report_data)
 
 以上代码handle\_errors设置为Ture运行后结果如下：
 
-![image.png](https://fynotefile.oss-cn-zhangjiakou.aliyuncs.com/fynote/fyfile/20/1769154433073/510b8609eb9e48d6bf0b38e0259ffb36.jpg)
+![image.png](/langchain/images/ch3-agent-11.jpg)
 
 以上代码handle\_errors设置为“请检查输入数据”运行后结果如下：
 
-![image.png](https://fynotefile.oss-cn-zhangjiakou.aliyuncs.com/fynote/fyfile/20/1769154433073/3dc21c6545bb4efb9b3212d599b710ed.jpg)
+![image.png](/langchain/images/ch3-agent-12.jpg)
 
 以上代码中注意如下几点：
 
@@ -1973,11 +1657,11 @@ if "structured_response" in response:
 
 以上代码handle\_errors不指定自定义错误处理，运行后结果如下：
 
-![image.png](https://fynotefile.oss-cn-zhangjiakou.aliyuncs.com/fynote/fyfile/20/1769154433073/a71369ba0b8344bd96fd982ff1238b97.jpg)
+![image.png](/langchain/images/ch3-agent-13.jpg)
 
 以上代码handle\_errors指定自定义错误处理，运行后结果如下：
 
-![image.png](https://fynotefile.oss-cn-zhangjiakou.aliyuncs.com/fynote/fyfile/20/1769154433073/d2fee507e2ab4a959ec19cb8b7e476e1.jpg)
+![image.png](/langchain/images/ch3-agent-14.jpg)
 
 以上代码中注意如下几点：
 
@@ -2001,98 +1685,45 @@ from langgraph.graph.state import CompiledStateGraph
 
 from init_llm import deepseek_llm
 
-# 1. 定义工具
+# 1. 定义工具（天气 / 交通 / 景点，均为模拟数据，省略数据表）
 @tool
 def get_weather(city: str) -> str:
-    """
-    获取指定城市的天气信息。
-    Args：
-        city (str): 要查询天气的城市名称。
-    Returns：
-        str: 包含城市天气信息的字符串。
-    """
-    weather_data = {
-        "北京": "晴朗，15°C",
-        "上海": "多云，18°C",
-        "广州": "小雨，22°C",
-        "深圳": "晴间多云，25°C"
-    }
+    """获取指定城市的天气信息"""
+    weather_data = {"北京": "晴朗，15°C", "上海": "多云，18°C", "广州": "小雨，22°C"}
     return f"{city}的天气：{weather_data.get(city, '信息暂缺')}"
 
 @tool
 def get_transport_info(from_city: str, to_city: str) -> str:
-    """
-    查询两个城市之间的交通信息。
-    Args：
-        from_city (str): 出发城市名称。
-        to_city (str): 到达城市名称。
-    Returns：
-        str: 包含交通信息的字符串。
-    """
-    transport_data = {
-        "北京-上海": "高铁约4.5小时，航班约2小时",
-        "上海-广州": "高铁约7小时，航班约2.5小时",
-        "广州-深圳": "高铁约0.5小时，驾车约1.5小时"
-    }
-    key = f"{from_city}-{to_city}"
-    return f"{from_city}到{to_city}：{transport_data.get(key, '请查询具体班次')}"
+    """查询两个城市之间的交通信息"""
+    transport_data = {"北京-上海": "高铁约4.5小时，航班约2小时", "上海-广州": "高铁约7小时"}
+    return f"{from_city}到{to_city}：{transport_data.get(f'{from_city}-{to_city}', '请查询具体班次')}"
 
 @tool
 def get_scenic_spots(city: str, interest_type: str = "通用") -> str:
-    """
-    根据兴趣类型推荐城市景点。
-    Args：
-        city (str): 要查询景点的城市名称。
-        interest_type (str, optional): 兴趣类型，默认值为"通用"。
-    Returns：
-        str: 包含景点推荐的字符串。
-    """
-    scenic_spots_data = {
-        "北京": {
-            "历史": "推荐：故宫、天坛、长城",
-            "美食": "推荐：全聚德烤鸭、王府井小吃街",
-            "通用": "推荐：故宫、长城、颐和园、天坛"
-        },
-        "上海": {
-            "现代": "推荐：外滩、东方明珠、陆家嘴",
-            "文化": "推荐：博物馆、艺术馆、田子坊",
-            "通用": "推荐：外滩、迪士尼、南京路"
-        }
-    }
-    city_scenic_spots = scenic_spots_data.get(city, {})
-    recommendation = city_scenic_spots.get(interest_type, city_scenic_spots.get("通用", "暂无推荐"))
-    return f"{city}{interest_type}景点：{recommendation}"
+    """根据兴趣类型推荐城市景点"""
+    return f"{city}{interest_type}景点：推荐：故宫、长城、颐和园"   # 模拟数据略
 
 # 2. 创建智能体
 def create_travel_agent() -> CompiledStateGraph:
-    """创建旅行规划智能体"""
-    # 创建智能体
-    agent = create_agent(
+    return create_agent(
         model=deepseek_llm,
         tools=[get_weather, get_transport_info, get_scenic_spots],
-        system_prompt="你是一个专业的旅行规划助手，能够帮助用户查询天气、交通和景点信息。拒绝回答与旅行规划无关的问题。",
+        system_prompt="你是一个专业的旅行规划助手，能帮助用户查询天气、交通和景点信息。拒绝回答与旅行规划无关的问题。",
     )
-    return agent
 
-# 3. 顺序异步查询函数
+# 3. 异步调用：ainvoke 逐条按顺序处理消息（多条消息在一次调用内连续对话）
 async def async_sequential_query() -> Dict[str, Any]:
-    # 创建智能体实例
     agent = create_travel_agent()
-
-    # 异步调用智能体
     response = await agent.ainvoke({"messages": [
         {"role": "user", "content": "请帮我查询北京的天气信息，并推荐一些历史类型的景点"},
         {"role": "user", "content": "我要从北京出发到上海，请帮我查询上海的天气信息，并推荐一些现代类型的景点"},
         {"role": "user", "content": "天空为什么是蓝色的"},
     ]})
-
     return response
 
-# 4. 运行程序
 if __name__ == "__main__":
-   response = asyncio.run(async_sequential_query())
-   print(response)
-   print(response['messages'][-1].content)
+    response = asyncio.run(async_sequential_query())
+    print(response["messages"][-1].content)
 ```
 
 代码运行结果如下：
@@ -2195,7 +1826,7 @@ for chunk in customer_service_agent.stream(
 
 代码运行结果如下：
 
-![image.png](https://fynotefile.oss-cn-zhangjiakou.aliyuncs.com/fynote/fyfile/20/1769154433073/15e89b21b8e24a9d94ebde0e3f75523a.jpg)
+![image.png](/langchain/images/ch3-agent-15.jpg)
 
 以上代码中“agent.stream(...)”返回一个“Iterator[dict[str, Any] | Any]”对象，该对象中的dict会有“model”（模型调用）和“tools”（工具调用）两个key，分别对应模型/工具调用输出的结果，这些结果以流式交叉输出。
 
@@ -2328,7 +1959,7 @@ for chunk in customer_service_agent.stream(
 
 代码运行后示意结果如下：
 
-![image.png](https://fynotefile.oss-cn-zhangjiakou.aliyuncs.com/fynote/fyfile/20/1769154433073/57c7aa11207a40d5b688a6458c404ec4.jpg)
+![image.png](/langchain/images/ch3-agent-16.jpg)
 
 #### 3.7.2.2. **updates输出模式**
 
@@ -2349,7 +1980,7 @@ for chunk in customer_service_agent.stream(
 
 代码运行后结果如下：
 
-![image.png](https://fynotefile.oss-cn-zhangjiakou.aliyuncs.com/fynote/fyfile/20/1769154433073/a4ad87310e8342d090f510e819735523.jpg)
+![image.png](/langchain/images/ch3-agent-17.jpg)
 
 #### 3.7.2.3. **messages输出模式**
 
@@ -2376,7 +2007,7 @@ for chunk in customer_service_agent.stream(
 
 代码运行后的结果如下：
 
-![image.png](https://fynotefile.oss-cn-zhangjiakou.aliyuncs.com/fynote/fyfile/20/1769154433073/06ad364c2bcb494b88664f782b24028a.jpg)
+![image.png](/langchain/images/ch3-agent-18.jpg)
 
 #### 3.7.2.4. **tasks输出模式**
 
@@ -2403,7 +2034,7 @@ for chunk in customer_service_agent.stream(
 
 代码运行后的结果如下:
 
-![image.png](https://fynotefile.oss-cn-zhangjiakou.aliyuncs.com/fynote/fyfile/20/1769154433073/85cba2b87a944b588ebfe99911ebf3dc.jpg)
+![image.png](/langchain/images/ch3-agent-19.jpg)
 
 #### 3.7.2.5. **debug输出模式**
 
@@ -2430,7 +2061,7 @@ for chunk in customer_service_agent.stream(
 
 代码运行后的结果如下:
 
-![image.png](https://fynotefile.oss-cn-zhangjiakou.aliyuncs.com/fynote/fyfile/20/1769154433073/35ec8880e7a64fa09f74931b04cb0776.jpg)
+![image.png](/langchain/images/ch3-agent-20.jpg)
 
 #### 3.7.2.6. **checkpoints输出模式**
 
@@ -2471,7 +2102,7 @@ for chunk in agent.stream(
 
 代码运行后示例结果如下，每次输出都会将相关MESSAGE追加到values.messages中。
 
-![image.png](https://fynotefile.oss-cn-zhangjiakou.aliyuncs.com/fynote/fyfile/20/1769154433073/3c72a011803f4e8a9e4f4c94ed68658d.jpg)
+![image.png](/langchain/images/ch3-agent-21.jpg)
 
 #### 3.7.2.7. **custom输出模式**
 
@@ -2589,4 +2220,4 @@ for stream_mode, chunk in customer_service_agent.stream(
 
 当指定多模式后，可以通过“for stream\_mode, chunk in customer\_service\_agent.stream...”来遍历dict，dict的key(stream\_mode)是执行模式，value(chunk)是该模式输出的结果。代码运行输出结果如下：
 
-![image.png](https://fynotefile.oss-cn-zhangjiakou.aliyuncs.com/fynote/fyfile/20/1769154433073/8070f355a2d34bcc8c30ec35c0409d85.jpg)
+![image.png](/langchain/images/ch3-agent-22.jpg)

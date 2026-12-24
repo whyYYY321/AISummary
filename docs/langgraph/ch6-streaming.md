@@ -87,7 +87,7 @@ if __name__ == "__main__":
 
 以上代码运行结果如下：
 
-![image.png](https://fynotefile.oss-cn-zhangjiakou.aliyuncs.com/fynote/fyfile/20/1787155800044/ff41beee4f5b4718bb9cd70770ba09a6.jpg)
+![image.png](/langgraph/images/ch6-streaming-01.jpg)
 
 以上代码中注意如下几点：
 
@@ -189,7 +189,7 @@ if __name__ == "__main__":
 
 以上代码运行后结果如下：
 
-![image.png](https://fynotefile.oss-cn-zhangjiakou.aliyuncs.com/fynote/fyfile/20/1787155800044/476b38d5289f49d681ba3546d37d9a4a.jpg)
+![image.png](/langgraph/images/ch6-streaming-02.jpg)
 
 以上代码需要注意如下几点：
 
@@ -343,7 +343,7 @@ if __name__ == "__main__":
 
 以上代码运行后结果如下：
 
-![image.png](https://fynotefile.oss-cn-zhangjiakou.aliyuncs.com/fynote/fyfile/20/1787155800044/1c2fdf536e994cb48490050a190aeed4.jpg)
+![image.png](/langgraph/images/ch6-streaming-03.jpg)
 
 以上代码注意如下几点：
 
@@ -418,7 +418,7 @@ if __name__ == "__main__":
 
 以上代码运行结果如下：
 
-![image.png](https://fynotefile.oss-cn-zhangjiakou.aliyuncs.com/fynote/fyfile/20/1787155800044/399d06cb794449c6a35695859e008398.jpg)
+![image.png](/langgraph/images/ch6-streaming-04.jpg)
 
 以上代码注意：updates 推送 2 个 chunk（每个节点一个），data 只含该节点改动的字段；values 推送 3 个 chunk（含初始状态），每个都是完整状态。
 
@@ -638,7 +638,7 @@ if __name__ == "__main__":
 
 以上代码运行结果如下：
 
-![image.png](https://fynotefile.oss-cn-zhangjiakou.aliyuncs.com/fynote/fyfile/20/1787155800044/528be30c9e1247d08a65ff9022e84850.jpg)
+![image.png](/langgraph/images/ch6-streaming-05.jpg)
 
 以上代码注意：
 
@@ -697,6 +697,6 @@ if __name__ == "__main__":
 
 代码运行结果如下：
 
-![image.png](https://fynotefile.oss-cn-zhangjiakou.aliyuncs.com/fynote/fyfile/20/1787155800044/4074343bccb14833840817df1c4729a5.jpg)
+![image.png](/langgraph/images/ch6-streaming-06.jpg)
 
 代码注意：interleave 返回 (投影名, 数据) 二元组，**name** 是投影名（"values" / "messages"），**item** 是对应投影的数据。

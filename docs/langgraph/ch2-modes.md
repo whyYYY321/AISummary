@@ -28,7 +28,7 @@
 
 拿到一个需求后，第一件事不是写代码，而是**画出业务流程图**，每个离散的步骤对应一个节点（一个单一职责的函数）。根据以上需求，可以画出如下流程图：
 
-![image.png](https://fynotefile.oss-cn-zhangjiakou.aliyuncs.com/fynote/fyfile/20/1785210596066/850367f8e6a94a7b918202d7c889cb34.jpg)
+![image.png](/langgraph/images/ch2-modes-01.jpg)
 
 以上流程图构建注意：划分节点的时候，尽量划分细一些，这样方便后续编写业务逻辑，最好**每个节点都是单一功能的函数**。
 
@@ -195,18 +195,14 @@ email_agent = builder.compile()
 以上业务需求完整代码如下：
 
 ```python
-"""
-客户支持邮件 Agent
-五步设计法的完整应用：分类 → 搜索 → 生成回复 → 审核路由
-"""
-
-from init_llm import deepseek_llm
-from typing_extensions import Literal
+"""客户支持邮件 Agent：分类 → 搜索 → 生成回复 → 审核路由"""
+from typing_extensions import Literal, TypedDict
 from langgraph.graph import StateGraph, START, END
-from langgraph.types import Command, RetryPolicy
-from typing_extensions import TypedDict
+from langgraph.types import Command
 from pydantic import BaseModel, Field
+from init_llm import deepseek_llm
 
+# 1. 结构化输出模型 + 全局状态
 class EmailClassification(BaseModel):
     """邮件分类结果"""
     category: Literal["question", "bug", "billing", "other"] = Field(description="邮件类别")
@@ -214,118 +210,72 @@ class EmailClassification(BaseModel):
     summary: str = Field(description="一句话摘要")
 
 class EmailState(TypedDict):
-    """邮件处理 Agent 的全局状态"""
-    sender: str  # 发件人
-    email_content: str # 邮件内容
-    classification: dict | None # 邮件分类结果
-    search_results: list[str] | None # 知识库搜索结果
-    email_response: str | None # 邮件回复内容
+    sender: str
+    email_content: str
+    classification: dict | None
+    search_results: list[str] | None
+    email_response: str | None
 
-# 用 with_structured_output 包装模型，强制 LLM 按 EmailClassification 结构输出
 classifier = deepseek_llm.with_structured_output(EmailClassification)
 
+# 2. 节点：节点内部用 Command(goto=...) 直接决定路由（无需条件边）
 def classify_email(state: EmailState) -> Command[Literal["search_info", "email_reply"]]:
-    """分类邮件意图并路由"""
-    result = classifier.invoke(f"""
-        分析以下客户邮件，给出分类和紧急程度：
-        发件人：{state['sender']}
-        内容：{state['email_content']}
-    """)
-    # model_dump() 方法将 Pydantic 模型对象转成普通 Python 字典
+    result = classifier.invoke(f"分析客户邮件并分类。发件人：{state['sender']}；内容：{state['email_content']}")
     classification = result.model_dump()
-    # 紧急问题跳过知识库搜索，直接进入回复生成
-    if classification["urgency"] in ["high"]:
-        return Command(update={"classification": classification}, goto="email_reply")
-    return Command(update={"classification": classification}, goto="search_info")
+    # 高紧急度跳过知识库搜索
+    goto = "email_reply" if classification["urgency"] == "high" else "search_info"
+    return Command(update={"classification": classification}, goto=goto)
 
 def search_info(state: EmailState) -> Command[Literal["email_reply"]]:
-    """搜索知识库（这里模拟实现，实际应接入向量数据库或全文检索）"""
     category = state.get("classification", {}).get("category", "")
-
     data = {
-        "question": ["FAQ文档1：密码重置方法，进入设置→安全→修改密码"],
-        "bug": ["已知Bug列表：XX功能异常，临时方案为重启应用"],
-        "billing": ["退款政策：7天内可申请全额退款，需提供订单号"],
-        "other": ["通用帮助：联系客服获取更多帮助"],
+        "question": ["FAQ：进入设置→安全→修改密码"],
+        "bug": ["已知Bug：XX功能异常，临时方案重启应用"],
+        "billing": ["退款政策：7天内可申请全额退款"],
+        "other": ["通用帮助：联系客服"],
     }
-
-    results = data.get(category, ["未找到相关文档"])
-
-    return Command(update={"search_results": results}, goto="email_reply")
+    return Command(update={"search_results": data.get(category, ["未找到相关文档"])}, goto="email_reply")
 
 def email_reply(state: EmailState) -> Command[Literal["review", END]]:
-    """草拟回复邮件"""
-    classification = state.get("classification", {})
-    search_results = state.get("search_results", [])
-    knowledge_context = "\n".join(f"  - {r}" for r in search_results) if search_results else "无"
-
-    prompt = f"""
-        你是专业客服代表。根据以下信息草拟回复邮件：
-        原始邮件：{state['email_content']}
-        分类：{classification.get('category')}, 紧急度：{classification.get('urgency')}
-        知识库参考：{knowledge_context}
-        要求：语气专业友好，直接解决问题。
-        """
-
-    response = deepseek_llm.invoke(prompt)
-
-    needs_review = classification.get("urgency") in ["high"]
-
-    return Command(
-        update={"email_response": response.content},
-        goto="review" if needs_review else END
-    )
+    context = "\n".join(state.get("search_results") or []) or "无"
+    response = deepseek_llm.invoke(
+        f"你是专业客服。原邮件：{state['email_content']}；知识库参考：{context}。草拟回复邮件。")
+    # 高紧急度需要人工审核
+    needs_review = state.get("classification", {}).get("urgency") == "high"
+    return Command(update={"email_response": response.content},
+                   goto="review" if needs_review else END)
 
 def review_email_reply(state: EmailState) -> dict:
-    """人工审核节点（模拟：自动标记已审核）"""
-    # 实际系统中这里调用 interrupt() 等待人工操作
-    return {"email_response": state.get("email_response", "") + "\n\n[此回复已经通过管理员审核，如有疑问请联系客服]"}
+    """人工审核节点（实际用 interrupt() 等待人工）"""
+    return {"email_response": state.get("email_response", "") + "\n\n[已通过管理员审核]"}
 
-# 连接图
+# 3. 建图：add_edge 只连固定边，动态跳转由 Command 控制
 builder = StateGraph(EmailState)
-builder.add_node("classify_email", classify_email) # 分类邮件意图并路由
-builder.add_node("search_info", search_info) # 搜索知识库
-builder.add_node("email_reply", email_reply) # 草拟回复邮件
-builder.add_node("review", review_email_reply) # 人工审核节点
-
-builder.add_edge(START, "classify_email") # 开始节点到分类邮件意图并路由
-builder.add_edge("review", END) # 人工审核节点到结束节点
+builder.add_node("classify_email", classify_email)
+builder.add_node("search_info", search_info)
+builder.add_node("email_reply", email_reply)
+builder.add_node("review", review_email_reply)
+builder.add_edge(START, "classify_email")
+builder.add_edge("review", END)
 email_agent = builder.compile()
 
-# 绘制 Mermaid 图
-print(email_agent.get_graph().draw_ascii()) # 打印 ASCII 图
-
-# 保存 Mermaid 图为 PNG
-png_data = email_agent.get_graph().draw_mermaid_png()
-
-# wb表示二进制写入模式
-with open("email_agent_graph.png", "wb") as f:
-    f.write(png_data)
-print("图片已保存到 email_agent_graph.png")
-
-# 测试
 if __name__ == "__main__":
     test_emails = [
-        {"sender": "zs@example.com",
-         "email_content": "你好，我的账号被扣了两次费用，请立即退款！"},
-        {"sender": "ls@example.com",
-         "email_content": "请问怎么修改登录密码？我在设置页面找不到入口。"},
+        {"sender": "zs@example.com", "email_content": "我的账号被扣了两次费用，请立即退款！"},
+        {"sender": "ls@example.com", "email_content": "请问怎么修改登录密码？"},
     ]
-
-    for i, email in enumerate(test_emails, 1):
-        print("=" * 60)
+    for email in test_emails:
         result = email_agent.invoke(email)
-        print("result:",result)
-        print(f"最终回复:{result.get('email_response')}")
+        print(result.get("classification"), "\n", result.get("email_response"))
 ```
 
 代码运行结果如下：
 
-![image.png](https://fynotefile.oss-cn-zhangjiakou.aliyuncs.com/fynote/fyfile/20/1785210596066/a5a09184979d4fa08875f535b41eb7a0.jpg)
+![image.png](/langgraph/images/ch2-modes-02.jpg)
 
-![image.png](https://fynotefile.oss-cn-zhangjiakou.aliyuncs.com/fynote/fyfile/20/1785210596066/1985f542fd2d46758e66e08118442472.jpg)
+![image.png](/langgraph/images/ch2-modes-03.jpg)
 
-![image.png](https://fynotefile.oss-cn-zhangjiakou.aliyuncs.com/fynote/fyfile/20/1785210596066/3b098dcd9e7e415b8945a673f1c4a2e2.jpg)
+![image.png](/langgraph/images/ch2-modes-04.jpg)
 
 以上代码注意如下几点：
 
@@ -344,7 +294,7 @@ LangGraph 官方文档归纳了五种最常用的"图结构模板"，称为**工
 - **工作流**（Workflow）：**执行路径是预定的**。步骤按设计好的顺序走，可能在条件分支中有变化，但**整体骨架固定**。特点是**确定性**——你知道它每一步会做什么。适合"我知道怎么做，只需要自动化"的场景。
 - **Agent**：**执行路径是动态的**。LLM 自主决定调用哪些工具、调用多少次、什么时候结束。特点是**自主性**——它自己选择达成目标的路径。适合"我不确定具体怎么做，让 AI 自己探索"的场景。
 
-![image.png](https://fynotefile.oss-cn-zhangjiakou.aliyuncs.com/fynote/fyfile/20/1785210596066/0c0b214fa4ec43839a469189709f19de.jpg)
+![image.png](/langgraph/images/ch2-modes-05.jpg)
 
 如上图中，最左边是**完全确定性**的工作流（比如流水线式的文档处理），最右边是**高度自主的 Agent**（比如开放式对话助手），大多数实际系统介于两者之间——**关键步骤走预定流程，细节处理交给 LLM 自主决策**。
 
@@ -354,11 +304,11 @@ LangGraph 官方文档归纳了五种最常用的"图结构模板"，称为**工
 
 适用场景：任务可以**分解为多个有序的子步骤，且每步的输出是下一步的输入**。例如：文档翻译（翻译→校对→润色）、内容生成（大纲→正文→标题）、代码生成（需求分析→方案设计→代码编写→代码审查）。
 
-![image.png](https://fynotefile.oss-cn-zhangjiakou.aliyuncs.com/fynote/fyfile/20/1785210596066/55f84559a4ed45f3a030b10b2c328ad1.jpg)
+![image.png](/langgraph/images/ch2-modes-06.jpg)
 
 **案例：产品文案流水线（生成→字数判断→扩写→润色）**
 
-![image.png](https://fynotefile.oss-cn-zhangjiakou.aliyuncs.com/fynote/fyfile/20/1785210596066/169a3fe87cee4c9f8f924194798fde3b.jpg)
+![image.png](/langgraph/images/ch2-modes-07.jpg)
 
 该案例中首先通过大模型节点来生成指定产品文案，然后判断该文案字数是否满足40字符，如果不满足则进行扩写文案，然后进行润色。
 ```python
@@ -487,11 +437,11 @@ builder.add_conditional_edges(
 
 在 Graph API 中，并行化的实现方式是：从同一个源节点出发，**向多个不同节点添加边**——这些节点会在同一步并行执行。所有并行节点完成后，在**汇聚节点（aggregator）合并结果**。
 
-![image.png](https://fynotefile.oss-cn-zhangjiakou.aliyuncs.com/fynote/fyfile/20/1785210596066/3f9b3243f47e4d33ae48cd36110e585f.jpg)
+![image.png](/langgraph/images/ch2-modes-08.jpg)
 
 **案例：商品评论多维分析（情感分析、关键词提取、垃圾检测）三路并行，最后汇总**
 
-![image.png](https://fynotefile.oss-cn-zhangjiakou.aliyuncs.com/fynote/fyfile/20/1785210596066/941a45ab36eb4d0f82570b41276376d3.png)
+![image.png](/langgraph/images/ch2-modes-09.png)
 
 ```python
 # 从 START 出发到三个不同节点的边，三个节点并行执行
@@ -589,7 +539,7 @@ if __name__ == "__main__":
 
 以上代码运行结果如下：
 
-![image.png](https://fynotefile.oss-cn-zhangjiakou.aliyuncs.com/fynote/fyfile/20/1785210596066/60abd7d72de3455bb1d34289611fda0a.jpg)
+![image.png](/langgraph/images/ch2-modes-10.jpg)
 
 以上代码注意如下几点：
 
@@ -602,11 +552,11 @@ if __name__ == "__main__":
 
 适用场景：**输入的类型多样化**，**每种类型需要不同的处理逻辑**。例如：客服工单分发（退款/技术/咨询走不同流程）、代码审查（按语言类型分配给不同的审查子流程）。
 
-![image.png](https://fynotefile.oss-cn-zhangjiakou.aliyuncs.com/fynote/fyfile/20/1785210596066/4ea0d0643bdb4507b96b4c5f4e049846.jpg)
+![image.png](/langgraph/images/ch2-modes-11.jpg)
 
 **案例：客服工单自动分发系统，根据用户不同问题进行分类（退款、技术、一般咨询），然后通过不同的节点进行处理不同类别的问题。**
 
-![image.png](https://fynotefile.oss-cn-zhangjiakou.aliyuncs.com/fynote/fyfile/20/1785210596066/f628606e2a4c4c2e876d8822912b2451.png)
+![image.png](/langgraph/images/ch2-modes-12.png)
 
 ```python
 builder.add_conditional_edges("classify", route_by_category, {
@@ -617,55 +567,45 @@ builder.add_conditional_edges("classify", route_by_category, {
 ```
 
 ```python
-"""
-路由（Routing）
-业务：客服工单自动分发——根据用户输入类型路由到不同的处理流程
-"""
-
-from typing_extensions import Literal
+"""路由（Routing）：客服工单按用户输入类型分发到不同处理流程"""
+from typing_extensions import Literal, TypedDict
 from langchain.messages import HumanMessage, SystemMessage
 from langgraph.graph import StateGraph, START, END
-from typing_extensions import TypedDict
 from pydantic import BaseModel, Field
-
 from init_llm import deepseek_llm
 
 class RouteResult(BaseModel):
-    # 用户请求的分类：refund（退款）、technical（技术）或 general（一般咨询）
     category: Literal["refund", "technical", "general"] = Field(description="用户请求的分类")
 
 class TicketState(TypedDict):
-    input: str      # 用户输入
-    category: str   # 分类结果
-    response: str   # 回复内容
+    input: str
+    category: str
+    response: str
 
 router = deepseek_llm.with_structured_output(RouteResult)
 
 def classify(state: TicketState) -> dict:
-    """分类节点：分析用户输入，确定类别"""
     result = router.invoke([
-        SystemMessage(content="将用户请求分类为 refund（退款）、technical（技术）或 general（一般咨询）。"),
+        SystemMessage(content="将用户请求分类为 refund / technical / general。"),
         HumanMessage(content=state["input"]),
     ])
     return {"category": result.category}
 
+# 三个处理节点（省略重复的 invoke 细节）
 def handle_refund(state: TicketState) -> dict:
-    """退款处理"""
-    msg = deepseek_llm.invoke(f"用户说：{state['input']}。请以客服身份回复退款问题，态度诚恳。")
+    msg = deepseek_llm.invoke(f"用户说：{state['input']}。以客服身份回复退款问题。")
     return {"response": msg.content}
 
 def handle_technical(state: TicketState) -> dict:
-    """技术问题处理"""
-    msg = deepseek_llm.invoke(f"用户说：{state['input']}。请以技术支持身份回复，提供排查步骤。")
+    msg = deepseek_llm.invoke(f"用户说：{state['input']}。以技术支持身份提供排查步骤。")
     return {"response": msg.content}
 
 def handle_general(state: TicketState) -> dict:
-    """一般咨询处理"""
-    msg = deepseek_llm.invoke(f"用户说：{state['input']}。请以客服身份做一般性回复。")
+    msg = deepseek_llm.invoke(f"用户说：{state['input']}。以客服身份做一般性回复。")
     return {"response": msg.content}
 
+# 条件边函数：根据分类结果返回目标节点名
 def route_by_category(state: TicketState) -> Literal["handle_refund", "handle_technical", "handle_general"]:
-    """条件边函数：根据分类结果返回目标节点名"""
     route_map = {"refund": "handle_refund", "technical": "handle_technical", "general": "handle_general"}
     return route_map.get(state.get("category", "general"), "handle_general")
 
@@ -674,48 +614,24 @@ builder.add_node("classify", classify)
 builder.add_node("handle_refund", handle_refund)
 builder.add_node("handle_technical", handle_technical)
 builder.add_node("handle_general", handle_general)
-
 builder.add_edge(START, "classify")
-
-builder.add_conditional_edges("classify", route_by_category, {
-    "handle_refund": "handle_refund",
-    "handle_technical": "handle_technical",
-    "handle_general": "handle_general",
-})
-
+builder.add_conditional_edges("classify", route_by_category)   # 按返回值路由
 builder.add_edge("handle_refund", END)
 builder.add_edge("handle_technical", END)
 builder.add_edge("handle_general", END)
-
 router_agent = builder.compile()
 
-png_data = router_agent.get_graph().draw_mermaid_png()
-
-with open("routing_graph.png", "wb") as f:
-    f.write(png_data)
-print("图片已保存到 routing_graph.png")
+# 出图：router_agent.get_graph().draw_mermaid_png() → 写入 png（略）
 
 if __name__ == "__main__":
-    print("路由模式：客服工单分发系统")
-    print("=" * 60)
-
-    user_inputs=[
-        "我买的商品被扣了两次款，请帮我退款！",
-        "你们的App在安卓14上闪退，怎么解决？",
-        "请问你们周末营业吗？"
-    ]
-
-    for inp in user_inputs:
+    for inp in ["我买的商品被扣了两次款，请帮我退款！", "App在安卓14上闪退怎么解决？", "请问周末营业吗？"]:
         result = router_agent.invoke({"input": inp})
-        print(f"\n用户: {inp}")
-        print(f"分类: [{result['category']}]")
-        print(f"回复: {result['response']}")
-        print("-" * 60)
+        print(result["category"], result["response"])
 ```
 
 以上代码运行结果如下：
 
-![image.png](https://fynotefile.oss-cn-zhangjiakou.aliyuncs.com/fynote/fyfile/20/1785210596066/4ccc4553388b46eb87b1ec3000882c73.jpg)
+![image.png](/langgraph/images/ch2-modes-13.jpg)
 
 ### **2.2.4. 工作流模式四：编排者-工作者（Orchestrator-Worker）**
 
@@ -725,21 +641,16 @@ if __name__ == "__main__":
 
 该模式与并行化的区别：**并行化的子任务是预定义**的（图中固定有 N 个节点），而编排器-工作者的子任务是动态生成的（根据输入内容运行时决定创建多少个 Worker）。
 
-![image.png](https://fynotefile.oss-cn-zhangjiakou.aliyuncs.com/fynote/fyfile/20/1785210596066/2c6d9bfb81394634b93827a813fc5b9e.jpg)
+![image.png](/langgraph/images/ch2-modes-14.jpg)
 
 LangGraph 的 **Send API** 专为这个模式设计——编排器的条件边函数**返回一个 Send 对象列表**，框架自动为**每个 Send 创建一个 Worker 实例**并行执行，每个 Worker 拿到自己专属的输入。
 
 **案例：产品发布公告生成。该案例中首先由大模型生成指定产品的发布公告组成模块，然后针对每个模块动态派发Worker撰写，最后将多个Worker输出结果进行合并输出。**
 
-![image.png](https://fynotefile.oss-cn-zhangjiakou.aliyuncs.com/fynote/fyfile/20/1785210596066/24a5f1d418d345c9a3d00f1e92ff6c98.jpg)
+![image.png](/langgraph/images/ch2-modes-15.jpg)
 
 ```python
-"""
-编排器-工作者（Orchestrator-Worker）
-业务：产品发布公告生成——编排器规划公告章节，动态派发 Worker 并行撰写，最后合成全文
-核心 API：Send——动态创建 Worker 实例
-"""
-
+"""编排器-工作者（Orchestrator-Worker）：编排器规划章节，Send 动态派发 Worker 并行撰写"""
 import operator
 from typing import Annotated
 from langchain.messages import HumanMessage, SystemMessage
@@ -747,106 +658,66 @@ from langgraph.graph import StateGraph, START, END
 from langgraph.types import Send
 from typing_extensions import TypedDict
 from pydantic import BaseModel, Field
-
 from init_llm import deepseek_llm
 
-# ============================================================
-# 1. 结构化输出：编排器的规划结果
-# ============================================================
+# 1. 编排器的结构化规划结果
 class Section(BaseModel):
-    """公告的一个章节"""
     name: str = Field(description="章节名称")
     description: str = Field(description="该章节要覆盖的内容要点")
 
 class Sections(BaseModel):
-    """公告的完整章节规划"""
     sections: list[Section] = Field(description="公告的章节列表")
 
 planner = deepseek_llm.with_structured_output(Sections)
 
-# ============================================================
-# 2. 状态定义
-# ============================================================
+# 2. 主图状态 / Worker 子状态
 class State(TypedDict):
-    """主图状态"""
-    topic: str                                        # 公告主题
-    sections: list[Section]                           # 编排器的规划结果
-    completed_sections: Annotated[list, operator.add] # 所有 Worker 并行写入，operator.add 合并
-    final_report: str                                 # 合成后的完整公告
+    topic: str
+    sections: list[Section]
+    completed_sections: Annotated[list, operator.add]   # 多 Worker 并行写入，operator.add 合并
+    final_report: str
 
 class WorkerState(TypedDict):
-    """Worker 子状态：每个 Worker 只拿到自己负责的章节"""
-    section: Section
+    section: Section      # 每个 Worker 只拿到自己负责的章节
 
-# ============================================================
-# 3. 节点实现
-# ============================================================
+# 3. 节点
 def orchestrator(state: State) -> dict:
-    """编排器：分析主题，规划公告的章节结构"""
-    result = planner.invoke([
-        SystemMessage(content="为产品发布公告规划章节结构，3个章节以内。"),
-        HumanMessage(content=f"公告主题：{state['topic']}"),
-    ])
+    result = planner.invoke([SystemMessage(content="为产品发布公告规划章节，3个以内。"),
+                             HumanMessage(content=f"公告主题：{state['topic']}")])
     return {"sections": result.sections}
 
 def write_section(state: WorkerState) -> dict:
-    """Worker：撰写一个章节的内容"""
     section = state["section"]
-    result = deepseek_llm.invoke([
-        SystemMessage(content="按给定的章节名称和要点撰写公告章节，用Markdown格式，100字以内，不要前言。"),
-        HumanMessage(content=f"章节名称：{section.name}\n内容要点：{section.description}"),
-    ])
-    # 写入共享的 completed_sections，operator.add 保证并行安全合并
-    return {"completed_sections": [result.content]}
+    result = deepseek_llm.invoke([SystemMessage(content="按章节名称和要点撰写公告章节，Markdown，100字内。"),
+                                  HumanMessage(content=f"章节名称：{section.name}\n要点：{section.description}")])
+    return {"completed_sections": [result.content]}     # 写入共享列表
 
 def synthesizer(state: State) -> dict:
-    """合成器：将所有 Worker 的产出合并为完整公告"""
-    combined = "\n\n---\n\n".join(state["completed_sections"])
-    return {"final_report": combined}
+    return {"final_report": "\n\n---\n\n".join(state["completed_sections"])}
 
 def assign_workers(state: State):
     """条件边函数：为每个章节动态创建一个 Worker（Send API）"""
     return [Send("write_section", {"section": s}) for s in state["sections"]]
 
-# ============================================================
-# 4. 构建图
-# ============================================================
+# 4. 建图
 builder = StateGraph(State)
 builder.add_node("orchestrator", orchestrator)
 builder.add_node("write_section", write_section)
 builder.add_node("synthesizer", synthesizer)
-
 builder.add_edge(START, "orchestrator")
-# 编排器完成后，用 Send 动态派发 Worker
-builder.add_conditional_edges("orchestrator", assign_workers, ["write_section"])
+builder.add_conditional_edges("orchestrator", assign_workers, ["write_section"])  # 动态并行派发
 builder.add_edge("write_section", "synthesizer")
 builder.add_edge("synthesizer", END)
-
 workflow = builder.compile()
 
-png_data = workflow.get_graph().draw_mermaid_png()
-
-with open("orchestrator_worker_graph.png", "wb") as f:
-    f.write(png_data)
-print("图片已保存到 orchestrator_worker_graph.png")
-
 if __name__ == "__main__":
-    print("编排器-工作者模式：产品发布公告生成")
-    print("=" * 60)
-
     result = workflow.invoke({"topic": "智能降噪耳机 AirSound Pro 2 正式发布"})
-
-    print(f"\n规划章节数: {len(result['sections'])}")
-    for s in result["sections"]:
-        print(f"  - {s.name}: {s.description}")
-
-    print(f"\n最终公告:\n{result['final_report']}")
-    print("=" * 60)
+    print(len(result["sections"]), result["final_report"])
 ```
 
 以上代码运行结果如下：
 
-![image.png](https://fynotefile.oss-cn-zhangjiakou.aliyuncs.com/fynote/fyfile/20/1785210596066/e712547866b34129a9cb666dd2ebd657.jpg)
+![image.png](/langgraph/images/ch2-modes-16.jpg)
 
 以上代码注意如下几点：
 
@@ -865,64 +736,45 @@ if __name__ == "__main__":
 
 **案例：AI 文案审核系统。首先生成文案，再进行评估，如果超过3次则接受文案**
 
-![image.png](https://fynotefile.oss-cn-zhangjiakou.aliyuncs.com/fynote/fyfile/20/1785210596066/b9e3a0f8cb794e55b4eee7bca08680d8.jpg)
+![image.png](/langgraph/images/ch2-modes-17.jpg)
 
 ```python
-"""
-评估器-优化器（Evaluator-Optimizer）
-业务：AI 文案审核——生成营销文案→评估打分→不达标带反馈重新生成
-路由逻辑：根据评估结果（grade）决定接受或重试，迭代上限3次兜底
-"""
-
-from typing_extensions import Literal
+"""评估器-优化器（Evaluator-Optimizer）：生成→评估→不达标带反馈重试（上限3次）"""
+from typing_extensions import Literal, TypedDict
 from langgraph.graph import StateGraph, START, END
-from typing_extensions import TypedDict
 from pydantic import BaseModel, Field
-
 from init_llm import deepseek_llm
 
-# 评估结果结构：grade 判定达标与否，feedback 给出修改建议
 class ReviewResult(BaseModel):
-    grade: Literal["pass", "fail"] = Field(description="文案是否达标，pass=达标，fail=不达标")
-    feedback: str = Field(description="不达标时的具体修改建议，达标时为空字符串")
+    grade: Literal["pass", "fail"] = Field(description="文案是否达标")
+    feedback: str = Field(description="不达标时的修改建议，达标时为空")
 
 class TextState(TypedDict):
-    product: str    # 产品名称
-    draft: str      # 当前文案
-    grade: str      # 评估结论（pass/fail）
-    feedback: str   # 修改建议
-    iteration: int  # 迭代次数
+    product: str
+    draft: str
+    grade: str
+    feedback: str
+    iteration: int
 
 evaluator = deepseek_llm.with_structured_output(ReviewResult)
 
 def generate_text(state: TextState) -> dict:
-    """生成文案：如果有上一轮的反馈，则根据反馈改进"""
     iteration = state.get("iteration", 0) + 1
-    if state.get("feedback"):
-        prompt = (
-            f"为产品[{state['product']}]写一段30字以内的营销文案。"
-            f"上一版文案：{state['draft']}。"
-            f"评审反馈：{state['feedback']}。请针对反馈改进。"
-        )
+    if state.get("feedback"):          # 有反馈 → 针对性改进
+        prompt = (f"为产品[{state['product']}]写30字内营销文案。上一版：{state['draft']}。"
+                  f"评审反馈：{state['feedback']}。请改进。")
     else:
-        prompt = f"为产品[{state['product']}]写一段30字以内的营销文案，要求简洁有力、突出卖点。"
-
-    msg = deepseek_llm.invoke(prompt)
-    return {"draft": msg.content, "iteration": iteration}
+        prompt = f"为产品[{state['product']}]写一段30字内的营销文案，简洁有力、突出卖点。"
+    return {"draft": deepseek_llm.invoke(prompt).content, "iteration": iteration}
 
 def review_text(state: TextState) -> dict:
-    """评估文案：输出结构化的达标判定和修改建议"""
     result = evaluator.invoke(
-        f"评估这段营销文案是否达标。标准：30字以内、简洁有力、突出卖点、有感染力。\n文案：{state['draft']}"
-    )
+        f"评估营销文案是否达标（30字内、简洁有力、突出卖点）。文案：{state['draft']}")
     return {"grade": result.grade, "feedback": result.feedback}
 
 def route_review(state: TextState) -> str:
-    """路由：评估达标则接受；不达标且未超迭代上限则重试"""
-    if state.get("grade") == "pass":
-        return "Accepted"
-    if state.get("iteration", 0) >= 3:
-        return "Accepted"  # 达到迭代上限，兜底接受，避免死循环
+    if state.get("grade") == "pass" or state.get("iteration", 0) >= 3:
+        return "Accepted"       # 达标或达到上限 → 兜底接受，避免死循环
     return "Rejected"
 
 builder = StateGraph(TextState)
@@ -930,33 +782,17 @@ builder.add_node("generate_text", generate_text)
 builder.add_node("review_text", review_text)
 builder.add_edge(START, "generate_text")
 builder.add_edge("generate_text", "review_text")
-builder.add_conditional_edges("review_text", route_review, {
-    "Accepted": END,
-    "Rejected": "generate_text",
-})
+builder.add_conditional_edges("review_text", route_review, {"Accepted": END, "Rejected": "generate_text"})
 optimizer = builder.compile()
 
-png_data = optimizer.get_graph().draw_mermaid_png()
-
-with open("optimizer_graph.png", "wb") as f:
-    f.write(png_data)
-print("图片已保存到 optimizer_graph.png")
-
 if __name__ == "__main__":
-    print("评估器-优化器模式：AI 文案审核")
-    print("=" * 60)
-
     result = optimizer.invoke({"product": "智能保温杯"})
-
-    print(f"\n产品: {result['product']}")
-    print(f"迭代次数: {result.get('iteration', 1)}")
-    print(f"评估结论: {result.get('grade', '')}")
-    print(f"\n最终文案: {result['draft']}")
+    print(result.get("iteration"), result.get("grade"), result["draft"])
 ```
 
 以上代码运行结果如下：
 
-![image.png](https://fynotefile.oss-cn-zhangjiakou.aliyuncs.com/fynote/fyfile/20/1785210596066/c2043f37cc0a4fe6a21287cd45edb6df.jpg)
+![image.png](/langgraph/images/ch2-modes-18.jpg)
 
 ### 2.2.6. 五种模式对比
 
@@ -1138,102 +974,54 @@ if __name__ == "__main__":
 该案例中会进行订单、库存的查询，使用ToolRuntime访问图状态。
 
 ```python
-"""
-ToolRuntime&ToolNode
-业务：电商客服——查订单、查库存。使用 ToolRuntime 访问图状态
-"""
+"""ToolRuntime & ToolNode：电商客服，工具通过 ToolRuntime 读取图状态"""
 from typing import Literal
 from langchain.tools import ToolRuntime, tool
 from langchain.messages import HumanMessage, SystemMessage
 from langgraph.graph import StateGraph, MessagesState, START, END
 from langgraph.prebuilt import ToolNode
-
 from init_llm import deepseek_llm
 
-class CustomerState(MessagesState):
-    """在标准消息状态基础上增加 user_id"""
+class CustomerState(MessagesState):   # 在标准消息状态上增加 user_id
     user_id: str
 
 @tool
 def check_order(runtime: ToolRuntime, order_id: str) -> str:
-    """查询订单状态
-    Args:
-        order_id: 订单号，如 ORD-001
-    Returns:
-        订单状态描述
-    """
-    print("runtime:",runtime)
-    # 通过 ToolRuntime 从图状态中读取 user_id
-    user_id = runtime.state.get("user_id", "unknown")
-
-    mock_orders = {
-        "ORD-001": "已发货，预计明天到达",
-        "ORD-002": "正在处理中",
-        "ORD-003": "已签收",
-    }
-
-    status = mock_orders.get(order_id, "未找到该订单")
-    return f"用户{user_id}的订单{order_id}：{status}"
+    """查询订单状态"""
+    user_id = runtime.state.get("user_id", "unknown")   # 通过 ToolRuntime 读图状态
+    mock_orders = {"ORD-001": "已发货，预计明天到达", "ORD-002": "正在处理中"}
+    return f"用户{user_id}的订单{order_id}：{mock_orders.get(order_id, '未找到该订单')}"
 
 @tool
 def check_inventory(product_name: str) -> str:
-    """查询商品库存
-    Args:
-        product_name: 商品名称
-    Returns:
-        商品库存描述
-    """
-    inventory = {
-        "蓝牙耳机": "库存充足（>100件）",
-        "机械键盘": "库存紧张（仅剩5件）"
-    }
+    """查询商品库存"""
+    inventory = {"蓝牙耳机": "库存充足（>100件）", "机械键盘": "库存紧张（仅剩5件）"}
     return inventory.get(product_name, f"未找到商品[{product_name}]")
 
 tools = [check_order, check_inventory]
 model_with_tools = deepseek_llm.bind_tools(tools)
 
 def llm_node(state: CustomerState) -> dict:
-    """LLM 节点：决定调用工具还是直接回答"""
     response = model_with_tools.invoke(
-        [SystemMessage(content="你是电商客服助手，用工具查询信息后回答。")]
-        + state["messages"]
-    )
+        [SystemMessage(content="你是电商客服助手，用工具查询信息后回答。")] + state["messages"])
     return {"messages": [response]}
 
 def should_continue(state: CustomerState) -> Literal["tools", END]:
-    """条件边：有工具调用则进入工具节点，否则结束"""
     last_msg = state["messages"][-1]
-    if hasattr(last_msg, "tool_calls") and last_msg.tool_calls:
-        return "tools"
-    return END
+    return "tools" if getattr(last_msg, "tool_calls", None) else END
 
 builder = StateGraph(CustomerState)
 builder.add_node("llm", llm_node)
-builder.add_node("tools", ToolNode(tools))  # 使用 ToolNode 预置节点
-
+builder.add_node("tools", ToolNode(tools))   # 预置工具节点，自动执行 tool_calls
 builder.add_edge(START, "llm")
 builder.add_conditional_edges("llm", should_continue, ["tools", END])
 builder.add_edge("tools", "llm")
-
 agent = builder.compile()
 
 if __name__ == "__main__":
-    print("ToolRuntime + ToolNode：电商客服助手")
-    print("=" * 60)
-
-    result = agent.invoke({
-        "messages": [HumanMessage(content="帮我查一下订单 ORD-001 的状态")],
-        "user_id": "user_123",
-    })
-    print(f"客服: {result['messages'][-1].content}")
-
-    print("-" * 40)
-
-    result = agent.invoke({
-        "messages": [HumanMessage(content="蓝牙耳机还有货吗？")],
-        "user_id": "user_123",
-    })
-    print(f"客服: {result['messages'][-1].content}")
+    result = agent.invoke({"messages": [HumanMessage(content="帮我查一下订单 ORD-001 的状态")],
+                           "user_id": "user_123"})
+    print(result["messages"][-1].content)
 ```
 
 以上代码注意如下几点：
@@ -1260,9 +1048,9 @@ LangGraph 提供了 本地开发服务器（langgraph dev）和配套的 Studio 
 
 本地LangGraph服务器需要一个 LangSmith API Key（免费注册）,可以访问 <https://smith.langchain.com/settings> 创建 API Key，稍后写入项目的 .env 文件。
 
-![image.png](https://fynotefile.oss-cn-zhangjiakou.aliyuncs.com/fynote/fyfile/20/1785210596066/1559d69708b6478d8794ddd408018299.jpg)
+![image.png](/langgraph/images/ch2-modes-19.jpg)
 
-![image.png](https://fynotefile.oss-cn-zhangjiakou.aliyuncs.com/fynote/fyfile/20/1785210596066/2113c3c8df504e2d96fdb6364b3f3544.jpg)
+![image.png](/langgraph/images/ch2-modes-20.jpg)
 
 创建好API Key后记得复制，稍后创建LangGraph项目需要使用。
 
@@ -1270,7 +1058,7 @@ LangGraph 提供了 本地开发服务器（langgraph dev）和配套的 Studio 
 
 在Window中配置系统环境变量“PYTHONUTF8”,设置值为1。运行LangGraph时“langgraph-api”包某些文件需要使用UTF-8编码，否则运行中出现错误。
 
-![image.png](https://fynotefile.oss-cn-zhangjiakou.aliyuncs.com/fynote/fyfile/20/1785210596066/7dbe207192804568a93162e9cd249f05.jpg)
+![image.png](/langgraph/images/ch2-modes-21.jpg)
 
 **3) 安装LangGraph CLI依赖**
 
@@ -1284,7 +1072,7 @@ pip install -U "langgraph-cli[inmem]"
 
 注意：LangGraph需要python>=3.11,[inmem] 表示附带内存存储模式的依赖，适合开发和测试。这里我们使用的python环境是Conda管理的“langgraph\_course”
 
-![image.png](https://fynotefile.oss-cn-zhangjiakou.aliyuncs.com/fynote/fyfile/20/1785210596066/e817d864f24d47a997756ef1b79efdbd.jpg)
+![image.png](/langgraph/images/ch2-modes-22.jpg)
 
 **4) 创建LangGraph应用**
 
@@ -1305,7 +1093,7 @@ langgraph new path/to/your/app --template new-langgraph-project-python
 langgraph new D:\PyCharmSpace\LangGraphApp --template new-langgraph-project-python
 ```
 
-![image.png](https://fynotefile.oss-cn-zhangjiakou.aliyuncs.com/fynote/fyfile/20/1785210596066/afd36ec5b7994e219e5fef813bd278a1.jpg)
+![image.png](/langgraph/images/ch2-modes-23.jpg)
 
 注意：如果速度很慢，可以尝试开启VPN切换不同节点基于模版进行创建。
 
@@ -1313,7 +1101,7 @@ langgraph new D:\PyCharmSpace\LangGraphApp --template new-langgraph-project-pyth
 
 使用PyCharm打开创建好的项目，然后配置Python解析器:
 
-![image.png](https://fynotefile.oss-cn-zhangjiakou.aliyuncs.com/fynote/fyfile/20/1785210596066/75b03078a6264240b230d9b75077d6c7.jpg)
+![image.png](/langgraph/images/ch2-modes-24.jpg)
 
 然后切换到对应python环境中并进入到该项目目录中，执行如下命令安装LangGraph依赖：
 
@@ -1321,7 +1109,7 @@ langgraph new D:\PyCharmSpace\LangGraphApp --template new-langgraph-project-pyth
 pip install -e .
 ```
 
-![image.png](https://fynotefile.oss-cn-zhangjiakou.aliyuncs.com/fynote/fyfile/20/1785210596066/1fb991dc0b7943b1bd5bebf8c1d8af96.jpg)
+![image.png](/langgraph/images/ch2-modes-25.jpg)
 
 注意：这里也可以通过CMD窗口进入到项目目录且切换到对应python环境中执行“pip install -e .”命令进行依赖安装。
 
@@ -1330,94 +1118,38 @@ pip install -e .
 关于pyproject.toml文件内容的解释如下：
 
 ```python
-# =============================================================================
-# [project] —— 项目元信息（定义"这个包叫什么、依赖什么"）
-# =============================================================================
+# langgraph 项目模板的 pyproject.toml 关键部分
 [project]
-name = "agent"                                          # 包名，pip install 后别的模块用这个名字 import
-version = "0.0.1"                                       # 版本号，语义化版本（主版本.次版本.修订号）
-description = "Starter template for making a new agent LangGraph."  # 一句话描述
-authors = [                                             # 作者列表
-    { name = "William Fu-Hinthorn", email = "13333726+hinthornw@users.noreply.github.com" },
-]
-readme = "README.md"                                    # README 文件路径，PyPI 页面上会渲染它
-license = { text = "MIT" }                              # 开源协议，MIT 是最宽松的协议之一
-requires-python = ">=3.10"                              # 要求 Python 版本 >= 3.10（因为用了 typing 新特性）
-dependencies = [                                        # 运行时依赖——pip install 这个包时自动安装
-"langgraph>=1.0.0",
-    "python-dotenv>=1.0.1",                             ]
+name = "agent"
+version = "0.0.1"
+requires-python = ">=3.10"
+dependencies = ["langgraph>=1.0.0", "python-dotenv>=1.0.1"]
 
-# =============================================================================
-# [project.optional-dependencies] —— 可选依赖组，"pip install -e .[dev]" 时安装
-# =============================================================================
 [project.optional-dependencies]
-dev = [                                                 # 开发工具组：只给开发者用，生产环境不需要
-    "mypy>=1.11.1",
-    "ruff>=0.6.1",
-]
+dev = ["mypy>=1.11.1", "ruff>=0.6.1"]
 
-# =============================================================================
-# [build-system] —— 构建工具声明（"谁负责把这个包装进环境"）
-# =============================================================================
 [build-system]
-requires = ["setuptools>=73.0.0", "wheel"]              # 构建这个包需要的工具：setuptools 是打包引擎，wheel 是二进制格式
-build-backend = "setuptools.build_meta"                 # 指定用 setuptools 的最新 API 来构建
+requires = ["setuptools>=73.0.0", "wheel"]
+build-backend = "setuptools.build_meta"
 
-# =============================================================================
-# [tool.setuptools] —— setuptools 的配置（包和目录的映射关系）
-# =============================================================================
 [tool.setuptools]
-packages = ["langgraph.templates.agent", "agent"]       # 声明两个包名：一个给模版系统用，一个给用户直接引用用
-[tool.setuptools.package-dir]                           # 把包名映射到实际的磁盘目录
-"langgraph.templates.agent" = "src/agent"               #   "langgraph.templates.agent" 这个包名 → 指向 src/agent/ 目录
-"agent" = "src/agent"                                   #   "agent" 这个包名 → 也指向 src/agent/ 目录
-                                                        #   同一个物理目录有两个包名，调用者用哪个都行
-
-# =============================================================================
-# [tool.setuptools.package-data] —— 打包时要带上的非 .py 文件
-# =============================================================================
+packages = ["langgraph.templates.agent", "agent"]      # 同一物理目录两个包名
+[tool.setuptools.package-dir]
+"langgraph.templates.agent" = "src/agent"
+"agent" = "src/agent"
 [tool.setuptools.package-data]
-"*" = ["py.typed"]                                      # 通配符：所有包都包含 py.typed 文件
+"*" = ["py.typed"]
 
-# =============================================================================
-# [tool.ruff] —— ruff 代码检查工具的规则配置
-# =============================================================================
 [tool.ruff]
-lint.select = [                                         # 启用哪些检查规则集
-    "E",    #  pycodestyle：代码风格错误（如缩进不对、空格问题）
-    "F",    #  pyflakes：逻辑错误（如未使用的变量、未定义的名称）
-    "I",    #  isort：import 语句排序（按字母顺序、按来源分组）
-    "D",    #  pydocstyle：docstring 规范（函数、类必须有文档字符串）
-    "D401", #  docstring 第一行必须用命令式语气（"Return..." 而非 "Returns..."）
-    "T201", #  禁止使用 print()，防止提交调试代码
-    "UP",   #  pyupgrade：提醒你用新版 Python 语法（如用 | 代替 Optional）
-]
-lint.ignore = [                                         # 启用的规则集中，哪些具体规则要豁免
-    "UP006",    #  豁免：不强制把 Optional[X] 改成 X | None
-    "UP007",    #  豁免：不强制把 Union[X, Y] 改成 X | Y
-    "UP035",    #  豁免：允许从 typing_extensions 导入（因为要兼容 Python 3.10 的旧 typing）
-    "D417",     #  豁免：不强制每个参数都有 docstring 描述（太啰嗦了）
-    "E501",     #  豁免：不强制每行不超过 88 字符（有些行确实很长）
-]
-
+lint.select = ["E", "F", "I", "D", "D401", "T201", "UP"]   # 含禁用 print()
+lint.ignore = ["UP006", "UP007", "UP035", "D417", "E501"]
 [tool.ruff.lint.per-file-ignores]
-"tests/*" = ["D", "UP"]                                 # 对 tests/ 目录：豁免 D（docstring）和 UP（新版语法）规则
-                                                        # 测试不需要严格文档；测试可能故意用旧语法验证兼容性
-
+"tests/*" = ["D", "UP"]
 [tool.ruff.lint.pydocstyle]
-convention = "google"                                   # docstring 风格约定：Google 风格（参数用 Args: 标注）
+convention = "google"
 
-# =============================================================================
-# [dependency-groups] —— PEP 735 的新式依赖分组（取代 pip 的 requirements-dev.txt）
-# =============================================================================
-[dependency-groups]
-dev = [                                                 # 开发依赖组——不仅 pip install 用，各工具也读这个字段
-    "anyio>=4.7.0",
-    "langgraph-cli[inmem]>=0.4.14",
-    "mypy>=1.13.0",
-    "pytest>=9.0.3",
-    "ruff>=0.8.2",
-]
+[dependency-groups]        # PEP 735 开发依赖组
+dev = ["anyio>=4.7.0", "langgraph-cli[inmem]>=0.4.14", "mypy>=1.13.0", "pytest>=9.0.3", "ruff>=0.8.2"]
 ```
 
 **6) 配置.env环境变量**
@@ -1443,11 +1175,11 @@ DEEPSEEK_BASE_URL=https://api.deepseek.com
 langgraph dev
 ```
 
-![image.png](https://fynotefile.oss-cn-zhangjiakou.aliyuncs.com/fynote/fyfile/20/1785210596066/34a3ee439e4b4500889bcd0fe3b555ec.jpg)
+![image.png](/langgraph/images/ch2-modes-26.jpg)
 
 启动LangGraph服务器之后，可以看到自动打开“Studio UI”,在浏览器中可以看到对应的页面（如果报错多等待一会进行刷新即可）：
 
-![image.png](https://fynotefile.oss-cn-zhangjiakou.aliyuncs.com/fynote/fyfile/20/1785210596066/3fccc6a71fe94860969cc7dea9653419.jpg)
+![image.png](/langgraph/images/ch2-modes-27.jpg)
 
 **最后特别注意：langgraph dev 启动的是内存模式服务器，仅适合开发和测试；生产环境需要持久化存储后端，部署到服务器的图编译时不要自带 checkpointer，平台会自动注入持久化后端。**
 
@@ -1481,7 +1213,7 @@ langgraph dev
 
 **1) 首先将“env_utils.py”和“init_llm.py”两个文件复制到新建的LangGraph项目中**
 
-![image.png](https://fynotefile.oss-cn-zhangjiakou.aliyuncs.com/fynote/fyfile/20/1785210596066/f3807fb4bcc647a39c8997b98eb71108.jpg)
+![image.png](/langgraph/images/ch2-modes-28.jpg)
 
 **2) 然后将如下计算器Agent代码复制到项目的“****graph.py****”文件中**
 
@@ -1575,11 +1307,11 @@ langgraph dev 启动后，你可以用 "agent" 这个别名调用它，例如将
 
 打开终端，输入“langgraph dev”启动LangGraph服务器，启动后会自动打开浏览器，如果没有跳转到浏览器可以手动访问（Stduio UI）:
 
-![image.png](https://fynotefile.oss-cn-zhangjiakou.aliyuncs.com/fynote/fyfile/20/1785210596066/af98c46093eb40fd87bdd7e9046939be.jpg)
+![image.png](/langgraph/images/ch2-modes-29.jpg)
 
 在Stdio UI中进行对话：
 
-![image.png](https://fynotefile.oss-cn-zhangjiakou.aliyuncs.com/fynote/fyfile/20/1785210596066/4ceec18c2ddd4ce38cc5feea00dbf20a.jpg)
+![image.png](/langgraph/images/ch2-modes-30.jpg)
 
 ### **2.4.3. 基于现有项目构建LangGraph项目**
 
@@ -1753,11 +1485,11 @@ pip install -e .
 
 在终端执行“langgraph dev”启动Langgraph本地服务。
 
-![image.png](https://fynotefile.oss-cn-zhangjiakou.aliyuncs.com/fynote/fyfile/20/1785210596066/c8dc62455c7c4de2bfdbb75f29205623.jpg)
+![image.png](/langgraph/images/ch2-modes-31.jpg)
 
 对话测试：
 
-![image.png](https://fynotefile.oss-cn-zhangjiakou.aliyuncs.com/fynote/fyfile/20/1785210596066/7179e3dcfb51425db7f1453c61d93b98.jpg)
+![image.png](/langgraph/images/ch2-modes-32.jpg)
 
 **8) 配置第二个Agent（LangChain Agent）**
 
@@ -1797,11 +1529,11 @@ agent = create_agent(
 
 然后重启LangGraph服务器，可以在WebUI中看到对应的Agent:
 
-![image.png](https://fynotefile.oss-cn-zhangjiakou.aliyuncs.com/fynote/fyfile/20/1785210596066/16fafd0b729a4370b44c713d6b426eaa.jpg)
+![image.png](/langgraph/images/ch2-modes-33.jpg)
 
 勾选“weather\_agent”可以进行如下对话：
 
-![image.png](https://fynotefile.oss-cn-zhangjiakou.aliyuncs.com/fynote/fyfile/20/1785210596066/fb611f10bb7a4a7fb9e170da7b65ee0c.jpg)
+![image.png](/langgraph/images/ch2-modes-34.jpg)
 
 特别注意：LangChain Agent中不必指定checkpoint，因为 langgraph dev 会自动注入持久化后端。
 

@@ -63,7 +63,7 @@ if __name__ == "__main__":
 
 以上代码运行后，结果如下：
 
-![image.png](https://fynotefile.oss-cn-zhangjiakou.aliyuncs.com/fynote/fyfile/20/1787537792020/7e8e80b7ca074f1291cd1c44b1e5bb83.jpg)
+![image.png](/langgraph/images/ch8-subgraph-01.jpg)
 
 以上代码注意如下几点：
 
@@ -163,7 +163,7 @@ if __name__ == "__main__":
 
 以上代码运行后结果如下：
 
-![image.png](https://fynotefile.oss-cn-zhangjiakou.aliyuncs.com/fynote/fyfile/20/1787537792020/ccbced0963304b98ab202f7bda78ab0c.jpg)
+![image.png](/langgraph/images/ch8-subgraph-02.jpg)
 
 以上代码注意点：
 
@@ -177,7 +177,7 @@ if __name__ == "__main__":
 
 需要注意的是：即使共享字段，**子图也可以拥有父图没有的私有字段**。这些字段只在**子图内部可见**（子图的节点可以读写），不会进入父图状态，也不会出现在父图的最终输出里。
 
-![image.png](https://fynotefile.oss-cn-zhangjiakou.aliyuncs.com/fynote/fyfile/20/1787537792020/8b92815fcb924df5a4db11dd37801a62.jpg)
+![image.png](/langgraph/images/ch8-subgraph-03.jpg)
 
 关于这部分案例，可以参考 8.1 子图介绍部分。下面通过一个案例演示子图私有字段的使用。
 
@@ -343,135 +343,66 @@ LangChain中**create\_agent本质上也是一个Graph图**，所以“子Agent�
 业务场景：客服主管 Agent 下有水果、蔬菜两个专家子 Agent（各是 create\_agent 子图），用 @tool 包装后供主Agent动态调度。两个子 Agent 都走 per-invocation（默认），每次调用从空白开始。水果专家工具的查询函数里加了 interrupt()，要求人工确认后才返回。
 
 ```python
+"""per-invocation：子 Agent 作为工具，每次调用都是全新状态；子图 interrupt 会传播到顶层"""
 from langchain.agents import create_agent
 from langchain.tools import tool
 from langgraph.checkpoint.memory import InMemorySaver
 from langgraph.types import interrupt, Command
-
 from init_llm import deepseek_llm_flash
 
-# ============================================================
-# 子 Agent 自己的工作工具
-# ============================================================
 @tool
 def fruit_info(fruit_name: str) -> str:
-    """查询水果信息。"""
-    # 子图内的 interrupt 会传播到顶层：主 Agent 会暂停，等待人工确认
-    user_response = interrupt("是否确认继续查询该水果？输入'是'继续，输入其他内容取消")
+    """查询水果信息"""
+    # 子图内的 interrupt 传播到顶层：主 Agent 暂停，等待人工确认
+    user_response = interrupt("是否确认继续查询该水果？输入'是'继续，其他内容取消")
     if user_response.lower() != "是":
         return "用户取消查询"
     return f"{fruit_name}：富含维生素，建议每天食用。"
 
 @tool
 def veggie_info(veggie_name: str) -> str:
-    """查询蔬菜信息。"""
+    """查询蔬菜信息"""
     return f"{veggie_name}：低热量高纤维，适合减脂期。"
 
-# ============================================================
-# 子 Agent（create_agent 底层就是 LangGraph 图）
-# ============================================================
-fruit_agent = create_agent(
-    model=deepseek_llm_flash,
-    tools=[fruit_info],
-    system_prompt="你是水果专家。回答一定要基于 fruit_info 工具的真实结果。",
-)
+fruit_agent = create_agent(model=deepseek_llm_flash, tools=[fruit_info],
+                           system_prompt="你是水果专家，回答基于 fruit_info 工具结果。")
+veggie_agent = create_agent(model=deepseek_llm_flash, tools=[veggie_info],
+                            system_prompt="你是蔬菜专家，回答基于 veggie_info 工具结果。")
 
-veggie_agent = create_agent(
-    model=deepseek_llm_flash,
-    tools=[veggie_info],
-    system_prompt="你是蔬菜专家。回答一定要基于 veggie_info 工具的真实结果。",
-)
-
-# ============================================================
-# 把子 Agent 打包成工具，供主管 Agent 动态调度
-# ============================================================
+# 把子 Agent 打包成工具，供主管 Agent 调度（无 checkpointer → 每次全新状态）
 @tool
 def ask_fruit_expert(question: str) -> str:
-    """询问水果方面的专家。所有水果问题都必须交给这个工具。"""
-    response = fruit_agent.invoke(
-        {"messages": [{"role": "user", "content": question}]},
-    )
-    return response["messages"][-1].content
+    """询问水果方面的专家。水果问题都必须交给这个工具。"""
+    return fruit_agent.invoke({"messages": [{"role": "user", "content": question}]})["messages"][-1].content
 
 @tool
 def ask_veggie_expert(question: str) -> str:
-    """询问蔬菜方面的专家。所有蔬菜问题都必须交给这个工具。"""
-    response = veggie_agent.invoke(
-        {"messages": [{"role": "user", "content": question}]},
-    )
-    return response["messages"][-1].content
+    """询问蔬菜方面的专家。蔬菜问题都必须交给这个工具。"""
+    return veggie_agent.invoke({"messages": [{"role": "user", "content": question}]})["messages"][-1].content
 
-# ============================================================
-# 主 Agent：绑定子 Agent 工具
-# ============================================================
 outer_agent = create_agent(
     model=deepseek_llm_flash,
     tools=[ask_fruit_expert, ask_veggie_expert],
-    system_prompt=(
-        "你是客服主管。你有两个助手：ask_fruit_expert（水果）和 ask_veggie_expert（蔬菜）。"
-        "遇到水果问题就调用 ask_fruit_expert 工具，"
-        "蔬菜问题就调用 ask_veggie_expert 工具。"
-    ),
+    system_prompt="你是客服主管：水果问题调用 ask_fruit_expert，蔬菜问题调用 ask_veggie_expert。",
     checkpointer=InMemorySaver(),
 )
 
-def get_user_input(interrupt_info):
-    """根据中断信息向用户提问并读取输入（通用：字符串/字典都行）"""
-    if isinstance(interrupt_info, str):
-        return input(f"\n[助手]: {interrupt_info}\n[用户]: ").strip()
-
-    # 字典场景：遍历所有键值对展示，原样返回输入
-    show_info = "\n".join(f"{k}:{v}" for k, v in interrupt_info.items())
-    return input(f"\n[助手]: {show_info}\n[用户]: ").strip()
-
 if __name__ == "__main__":
-
     config = {"configurable": {"thread_id": "thread001"}}
-
     while True:
         user_input = input("[用户]: ").strip()
-
-        if user_input.lower() in ['quit', 'exit', '退出', 'q']:
-            print("助手: 感谢你的咨询，再见！")
+        if user_input.lower() in ["quit", "exit", "退出", "q"]:
             break
-
-        # 过滤空输入
-        if not user_input:
-            continue
-
-        # 准备输入消息
-        stream_input: dict | Command = {
-            "messages": [{"role": "user", "content": user_input}]
-        }
-
-		# 交互式 HITL
+        stream_input = {"messages": [{"role": "user", "content": user_input}]}
         while True:
-            # 1. 调用图，事件流驱动
             stream = outer_agent.stream_events(stream_input, config=config, version="v3")
-
-            # 2. 流式显示 LLM 回复
-            print("【助手】", end="", flush=True)
-            for message in stream.messages:
+            for message in stream.messages:          # 流式输出 token
                 for token in message.text:
-                    if token.strip():
-                        print(token, end="", flush=True)
-            print()
-
-            # 3. 图没有中断，完整跑完
+                    print(token, end="", flush=True)
             if not stream.interrupted:
-                final_state = stream.output
-                print(f"\n===== 最终回复：{final_state['messages'][-1].content} =====")
                 break
-
-            # 4. 图中断，读取中断信息向用户提问
-            try:
-                user_response = get_user_input(stream.interrupts[0].value)
-            except (EOFError, KeyboardInterrupt):
-                print("\n[系统] 用户中断退出，会话结束")
-                break
-
-            # 5. 用户输入作为 resume 继续，进入下一轮
-            stream_input = Command(resume=user_response)
+            # 图中断（可能是子图内的 interrupt）→ 问用户 → Command(resume=...) 继续
+            stream_input = Command(resume=input(f"\n[助手] {stream.interrupts[0].value}\n[用户]: ").strip())
 ```
 
 以上代码运行后输入如下内容：
@@ -497,69 +428,45 @@ per-thread 模式下，**子 Agent 的状态跨调用累积，它会记住同一
 如下案例改写之前案例的代码，该案例中子Agent编译时设置checkpointer=True。在per-thread中，同一子Agent不能并行调用（并行写同一 checkpoint namespace 会冲突），官方推荐用 **ToolCallLimitMiddleware** 限制同一个工具单次只能调用一次。
 
 ```python
+"""per-thread：子 Agent 跨调用记忆（checkpointer=True 共享父图的 checkpointer）
+要点：子 Agent 必须用 ToolCallLimitMiddleware 限制每个工具单次只调用一次，
+避免并行调用写同一 namespace 产生冲突"""
 from langchain.agents import create_agent
 from langchain.agents.middleware import ToolCallLimitMiddleware
 from langchain.tools import tool
-from langgraph.checkpoint.memory import MemorySaver, InMemorySaver
-
+from langgraph.checkpoint.memory import InMemorySaver
 from init_llm import deepseek_llm_flash
 
-# ============================================================
-# 子 Agent 自己的工作工具
-# ============================================================
 @tool
 def fruit_info(fruit_name: str) -> str:
-    """查询水果信息。"""
+    """查询水果信息"""
     return f"{fruit_name}：富含维生素，建议每天食用。"
 
 @tool
 def veggie_info(veggie_name: str) -> str:
-    """查询蔬菜信息。"""
+    """查询蔬菜信息"""
     return f"{veggie_name}：低热量高纤维，适合减脂期。"
 
-# ============================================================
-# 子 Agent（create_agent 底层就是 LangGraph 图）
-# ============================================================
-fruit_agent = create_agent(
-    model=deepseek_llm_flash,
-    tools=[fruit_info],
-    system_prompt="你是水果专家。回答一定要基于 fruit_info 工具的真实结果。",
-    checkpointer=True,
-)
+# 子 Agent 开启 checkpointer=True：子图状态继承父图线程，跨调用累积
+fruit_agent = create_agent(model=deepseek_llm_flash, tools=[fruit_info],
+                           system_prompt="你是水果专家。", checkpointer=True)
+veggie_agent = create_agent(model=deepseek_llm_flash, tools=[veggie_info],
+                            system_prompt="你是蔬菜专家。", checkpointer=True)
 
-veggie_agent = create_agent(
-    model=deepseek_llm_flash,
-    tools=[veggie_info],
-    system_prompt="你是蔬菜专家。回答一定要基于 veggie_info 工具的真实结果。",
-    checkpointer=True,
-)
-
-# ============================================================
-# 把子 Agent 打包成工具
-# ============================================================
 @tool
 def ask_fruit_expert(question: str) -> str:
-    """询问水果专家。所有水果问题都必须交给这个工具。"""
-    response = fruit_agent.invoke({"messages": [{"role": "user", "content": question}]})
-    return response["messages"][-1].content
+    """询问水果专家"""
+    return fruit_agent.invoke({"messages": [{"role": "user", "content": question}]})["messages"][-1].content
 
 @tool
 def ask_veggie_expert(question: str) -> str:
-    """询问蔬菜专家。所有蔬菜问题都必须交给这个工具。"""
-    response = veggie_agent.invoke({"messages": [{"role": "user", "content": question}]})
-    return response["messages"][-1].content
+    """询问蔬菜专家"""
+    return veggie_agent.invoke({"messages": [{"role": "user", "content": question}]})["messages"][-1].content
 
-# ============================================================
-# 主 Agent：per-thread 子 Agent 必须用 ToolCallLimitMiddleware
-# 限制同一工具单次只能调用一次，避免并行调用写同一 namespace 产生冲突
-# ============================================================
 outer_agent = create_agent(
     model=deepseek_llm_flash,
     tools=[ask_fruit_expert, ask_veggie_expert],
-    system_prompt=(
-        "你是客服主管。你有两个助手：ask_fruit_expert（水果）和 ask_veggie_expert（蔬菜）。"
-        "遇到水果问题就调用 ask_fruit_expert，蔬菜问题就调用 ask_veggie_expert。"
-    ),
+    system_prompt="你是客服主管：水果问题问水果专家，蔬菜问题问蔬菜专家。",
     middleware=[
         ToolCallLimitMiddleware(tool_name="ask_fruit_expert", run_limit=1),
         ToolCallLimitMiddleware(tool_name="ask_veggie_expert", run_limit=1),
@@ -569,29 +476,14 @@ outer_agent = create_agent(
 
 if __name__ == "__main__":
     config = {"configurable": {"thread_id": "thread001"}}
-
-    # 第一次调用：同时问水果和蔬菜
-    response1 = outer_agent.invoke(
-        {"messages": [{"role": "user", "content": "樱桃和西兰花哪个更适合减脂？"}]},
-        config=config,
-    )
-    print(f"第 1 次对话消息数：{len(response1['messages'])}")
-    print(f"回复：{response1['messages'][-1].content}")
-
-    print("="*100)
-
-    # 第二次调用：子 Agent 记住上次对话，消息数累积
-    response2 = outer_agent.invoke(
-        {"messages": [{"role": "user", "content": "那橙子和胡萝卜呢？"}]},
-        config=config,
-    )
-    print(f"第 2 次对话消息数：{len(response2['messages'])}")
-    print(f"回复：{response2['messages'][-1].content}")
+    r1 = outer_agent.invoke({"messages": [{"role": "user", "content": "樱桃和西兰花哪个更适合减脂？"}]}, config=config)
+    r2 = outer_agent.invoke({"messages": [{"role": "user", "content": "那橙子和胡萝卜呢？"}]}, config=config)
+    print(len(r1["messages"]), len(r2["messages"]))   # 第二次子 Agent 仍记得上次对话
 ```
 
 以上代码运行后结果如下：
 
-![image.png](https://fynotefile.oss-cn-zhangjiakou.aliyuncs.com/fynote/fyfile/20/1787537792020/76ee08d6fb0b436592b7444476298087.jpg)
+![image.png](/langgraph/images/ch8-subgraph-04.jpg)
 
 以上代码注意如下：per-thread 子 Agent 被 LLM 并行调用时，两个并发调用写同一 namespace 会冲突。ToolCallLimitMiddleware(tool\_name=..., run\_limit=1) 限制同一工具单次只能执行一次，从根源上避免并行。
 
@@ -704,7 +596,7 @@ if __name__ == "__main__":
 
 以上代码运行后可以看到“snap1”内容如下，graph.get\_state(config, subgraphs=True) 返回的 snap.tasks 里，每个 task 对应一个当前挂起的子图任务，task.name 是子图在主图中的节点名，task.state 是子图状态快照。
 
-![image.png](https://fynotefile.oss-cn-zhangjiakou.aliyuncs.com/fynote/fyfile/20/1787537792020/b88ced9a481d4f4e8a4d0e732136303f.jpg)
+![image.png](/langgraph/images/ch8-subgraph-05.jpg)
 
 ## 8.5. 综合案例
 
@@ -716,7 +608,7 @@ if __name__ == "__main__":
 | **售前** | 咨询固定商品信息（规格/价格/物流） | **StateGraph** 子图（作为节点） |
 | **售后** | 售后退款（查订单/物流/确认退款） | **StateGraph** 子图（作为节点） |
 
-![image.png](https://fynotefile.oss-cn-zhangjiakou.aliyuncs.com/fynote/fyfile/20/1787537792020/1211ede083ba45d28ba4d9cba4233647.jpg)
+![image.png](/langgraph/images/ch8-subgraph-06.jpg)
 
 本案覆盖的知识点：
 
@@ -732,8 +624,12 @@ if __name__ == "__main__":
 - 实时对话：while 循环 + stream\_events(version="v3") 流式打印，中断后 Command(resume=...) 继续。
 
 ```python
+"""综合案例：电商网站智能客服（子图嵌套 + 中断恢复 + 流式对话）
+主图 classify 路由到三个分支：
+  - chat：create_agent 子图（陪聊 + 天气工具）
+  - presale：售前子图（提取商品名 → 查规格价格 → 中断询问领券）
+  - aftersale：售后子图（提取订单号 → 查订单并[节点内调用]物流子图 → 中断确认退款）"""
 from typing import Literal, TypedDict
-
 from langchain_core.messages import AIMessage, HumanMessage, SystemMessage
 from pydantic import BaseModel, Field
 from langchain.agents import create_agent
@@ -741,259 +637,145 @@ from langchain.tools import tool
 from langgraph.checkpoint.memory import InMemorySaver
 from langgraph.graph import StateGraph, START, END, MessagesState
 from langgraph.types import interrupt, Command, RetryPolicy
-
 from init_llm import deepseek_llm_flash
 
-# ================================================================
-# 一、物流状态子图（独立 schema，供售后"节点内调用"）
-# ================================================================
+# 一、物流子图（独立 schema，与父图无共享字段；供售后节点内调用）
 class LogisticsState(TypedDict):
-    """物流子图状态：订单号与物流轨迹（与父 schema 无共享字段）"""
-    order_id: str  # 订单号
-    status: str    # 物流轨迹
+    order_id: str
+    status: str
 
 def query_package(state: LogisticsState) -> dict:
-    """物流子图节点一：查询包裹当前所在节点"""
     return {"status": f"包裹 {state['order_id']} 已到达转运中心"}
 
 def estimate_delivery(state: LogisticsState) -> dict:
-    """物流子图节点二：补充预计送达时间"""
-    return {"status": state["status"] + "，预计明天送达，快递员派送中"}
+    return {"status": state["status"] + "，预计明天送达"}
 
-logistics_builder = StateGraph(LogisticsState)
-logistics_builder.add_node("query_package", query_package)
-logistics_builder.add_node("estimate_delivery", estimate_delivery)
+lb = StateGraph(LogisticsState)
+lb.add_node("query_package", query_package)
+lb.add_node("estimate_delivery", estimate_delivery)
+lb.add_edge(START, "query_package")
+lb.add_edge("query_package", "estimate_delivery")
+lb.add_edge("estimate_delivery", END)
+logistics_subgraph = lb.compile()
 
-logistics_builder.add_edge(START, "query_package")
-logistics_builder.add_edge("query_package", "estimate_delivery")
-logistics_builder.add_edge("estimate_delivery", END)
-logistics_subgraph = logistics_builder.compile()
-
-# ================================================================
-# 二、聊天分支（create_agent 子图，作为主图节点）
-# ================================================================
+# 二、聊天分支：create_agent 子图作为主图节点
 @tool
 def get_weather(location: str) -> str:
-    """查询指定地点的天气。用户询问天气时使用。"""
-    return f"：{location}天气晴朗"
+    """查询指定地点的天气"""
+    return f"{location}天气晴朗"
 
-chat_agent = create_agent(
-    model=deepseek_llm_flash,
-    name="chat_agent",
-    tools=[get_weather],
-    system_prompt=(
-        "你是电商网站的小助手，性格轻松友好。用户找你聊天时陪聊即可，"
-        "可以用 get_weather 查询天气。回答保持简短自然。"
-    ),
-    checkpointer=True,
-)
+chat_agent = create_agent(model=deepseek_llm_flash, name="chat_agent", tools=[get_weather],
+                          system_prompt="你是电商小助手，陪聊时保持简短自然。", checkpointer=True)
 
-# ================================================================
-# 三、售前分支（StateGraph 子图，作为主图节点，固定三步）
-# ================================================================
+# 三、售前子图（StateGraph，固定三步）
 class Product(BaseModel):
-    """售前：从用户消息中提取商品名称（LLM 结构化输出）"""
     product: str = Field(description="用户咨询的商品名称")
 
-class PresaleState(MessagesState):
-    """售前子图状态：共享 messages，额外增加商品与查询结果字段"""
+class PresaleState(MessagesState):     # 共享 messages，附带 product / reply
     product: str
     reply: str = ""
 
 def extract_product(state: PresaleState) -> dict:
-    """售前节点一：LLM 提取用户咨询的商品名"""
-    model_struct = deepseek_llm_flash.with_structured_output(Product)
-    resp = model_struct.invoke(
-        [SystemMessage(content="从用户咨询中提取商品名称。"),
-         HumanMessage(content=state["messages"][-1].content)]
-    )
+    resp = deepseek_llm_flash.with_structured_output(Product).invoke(
+        [SystemMessage(content="从用户咨询中提取商品名称。"), HumanMessage(content=state["messages"][-1].content)])
     if resp.product == "":
-        product = interrupt("输入你要咨询的商品名称，例如（钻戒、手机、耳机）")
-        return {"product": product}
+        return {"product": interrupt("输入你要咨询的商品名称")}   # 子图内中断
     return {"product": resp.product}
 
 def query_product(state: PresaleState) -> dict:
-    """售前节点二：一次查全规格 / 价格 / 物流方式"""
-    product = state["product"]
-    price = {"钻戒": "¥2999 起", "手机": "¥1999 起", "耳机": "¥399 起"}.get(product, "¥199 起")
-    if product == "钻戒":
-        reply = f"钻戒规格：主石-30 分天然钻石，价格：{price}；物流：珠宝专送 + 全额保价，顺丰发货，预计 2–3 天送达"
-    elif product == "手机":
-        reply = f"手机规格：5.1 英寸屏 / 8GB 内存 / 256GB 存储，黑色银色可选；价格：{price}；物流：满 99 包邮，顺丰发货，预计 2 天送达。"
-    else:
-        reply = f"耳机规格：主动降噪 / 30h 续航；黑白两色可选；价格：{price}；物流：满 99 包邮，顺丰发货，预计 2 天送达。"
-    return {"reply": reply}
+    price = {"钻戒": "¥2999 起", "手机": "¥1999 起", "耳机": "¥399 起"}.get(state["product"], "¥199 起")
+    return {"reply": f"{state['product']} 价格：{price}；满99包邮，顺丰发货，预计2天送达。"}
 
 def ask_coupon(state: PresaleState) -> dict:
-    """售前节点三：中断，询问用户是否领取优惠券"""
-    decision = interrupt(f"你咨询了【{state['product']}】，是否领取 10 元优惠券？确认 ok，取消 no")
-    coupon_text = "已为你领取 10 元优惠券。" if decision.strip().lower() == "ok" else "未领取优惠券。"
-    return {"messages": [AIMessage(content=state.get("reply", "") + "," + coupon_text)]}
+    decision = interrupt(f"你咨询了【{state['product']}】，是否领取 10 元优惠券？ok/no")
+    coupon = "已领取 10 元优惠券。" if decision.strip().lower() == "ok" else "未领取优惠券。"
+    return {"messages": [AIMessage(content=state.get("reply", "") + "，" + coupon)]}
 
-presale_builder = StateGraph(PresaleState)
-presale_builder.add_node("extract_product", extract_product)
-presale_builder.add_node("query_product", query_product, retry_policy=RetryPolicy(max_attempts=3))
-presale_builder.add_node("ask_coupon", ask_coupon)
+pb = StateGraph(PresaleState)
+pb.add_node("extract_product", extract_product)
+pb.add_node("query_product", query_product, retry_policy=RetryPolicy(max_attempts=3))
+pb.add_node("ask_coupon", ask_coupon)
+pb.add_edge(START, "extract_product"); pb.add_edge("extract_product", "query_product")
+pb.add_edge("query_product", "ask_coupon"); pb.add_edge("ask_coupon", END)
+presale_subgraph = pb.compile(checkpointer=True)      # 子图自带 checkpointer
 
-presale_builder.add_edge(START, "extract_product")
-presale_builder.add_edge("extract_product", "query_product")
-presale_builder.add_edge("query_product", "ask_coupon")
-presale_builder.add_edge("ask_coupon", END)
-
-presale_subgraph = presale_builder.compile(checkpointer=True)
-
-# ================================================================
-# 四、售后退款分支（StateGraph 子图，作为主图节点，固定三步）
-# ================================================================
+# 四、售后子图（结构同上）
 class Order(BaseModel):
-    """售后：从用户消息中提取订单号（LLM 结构化输出）"""
     order_id: str = Field(description="用户提到的订单号")
 
 class AftersaleState(MessagesState):
-    """售后子图状态：共享 messages，额外增加订单相关字段"""
     order_id: str
     reply: str = ""
 
 def extract_order(state: AftersaleState) -> dict:
-    """售后节点一：LLM 提取订单号"""
-    model_struct = deepseek_llm_flash.with_structured_output(Order)
-    result = model_struct.invoke(
-        [SystemMessage(content="从用户消息中提取订单号，格式如 ORD123456。"),
-         HumanMessage(content=state["messages"][-1].content)]
-    )
+    result = deepseek_llm_flash.with_structured_output(Order).invoke(
+        [SystemMessage(content="从用户消息中提取订单号。"), HumanMessage(content=state["messages"][-1].content)])
     if result.order_id == "":
-        order_id = interrupt("请输入退款订单号")
-        return {"order_id": order_id}
+        return {"order_id": interrupt("请输入退款订单号")}
     return {"order_id": result.order_id}
 
 def query_order(state: AftersaleState) -> dict:
-    """售后节点二：查订单状态 + 节点内调用物流子图（不同 schema，做状态转换）"""
-    order_status = f"订单 {state['order_id']} 已支付，正在出库"
+    """节点内调用物流子图：不同 schema，需要手动做状态转换"""
     result = logistics_subgraph.invoke({"order_id": state["order_id"], "status": ""})
-    reply = f"{order_status}；{result['status']}"
-    return {"reply": reply}
+    return {"reply": f"订单 {state['order_id']} 已支付，正在出库；{result['status']}"}
 
 def handle_complaint(state: AftersaleState) -> dict:
-    """售后节点三：中断，处理退款"""
-    decision = interrupt(
-        f"订单 {state['order_id']} 当前状态：{state.get('reply', '暂无')}。\n"
-        "是否确认退款？确认 yes，取消 no"
-    )
-    refund_text = "已为你提交退款，3日内到账。" if decision.strip().lower() == "yes" else "退款未提交，客服将稍后回访。"
-    return {"messages": [AIMessage(content=state.get("reply", "") + refund_text)]}
+    decision = interrupt(f"订单 {state['order_id']} 是否确认退款？yes/no")
+    refund = "已提交退款，3日内到账。" if decision.strip().lower() == "yes" else "未提交退款。"
+    return {"messages": [AIMessage(content=state.get("reply", "") + refund)]}
 
-aftersale_builder = StateGraph(AftersaleState)
-aftersale_builder.add_node("extract_order", extract_order)
-aftersale_builder.add_node("query_order", query_order, retry_policy=RetryPolicy(max_attempts=3))
-aftersale_builder.add_node("handle_complaint", handle_complaint)
+ab = StateGraph(AftersaleState)
+ab.add_node("extract_order", extract_order)
+ab.add_node("query_order", query_order, retry_policy=RetryPolicy(max_attempts=3))
+ab.add_node("handle_complaint", handle_complaint)
+ab.add_edge(START, "extract_order"); ab.add_edge("extract_order", "query_order")
+ab.add_edge("query_order", "handle_complaint"); ab.add_edge("handle_complaint", END)
+aftersale_subgraph = ab.compile(checkpointer=True)
 
-aftersale_builder.add_edge(START, "extract_order")
-aftersale_builder.add_edge("extract_order", "query_order")
-aftersale_builder.add_edge("query_order", "handle_complaint")
-aftersale_builder.add_edge("handle_complaint", END)
-
-aftersale_subgraph = aftersale_builder.compile(checkpointer=True)
-
-# ================================================================
-# 五、主图：意图识别 -> 条件边路由到三个分支
-# ================================================================
+# 五、主图：意图识别 → 条件边路由到三个分支
 class Intent(BaseModel):
-    """用户意图：LLM 结构化输出"""
-    intent: Literal["chat", "presale", "aftersale"] = Field(
-        description="用户意图：chat=聊天（与购物无关）， presale=售前咨询（固定商品信息），aftersale=售后退款"
-    )
+    intent: Literal["chat", "presale", "aftersale"] = Field(description="用户意图")
 
 class MainState(MessagesState):
-    """主图状态：共享 messages，额外增加意图字段"""
     intent: str
 
 def classify(state: MainState) -> dict:
-    """主图节点：LLM 识别用户意图（结构化输出）"""
-    model_struct = deepseek_llm_flash.with_structured_output(Intent)
-    result = model_struct.invoke(
-        [SystemMessage(content="判断用户意图：与购物无关的聊天为 chat，咨询商品规格/价格/物流方式为 presale，售后退款为 aftersale。"),
-         HumanMessage(content=state["messages"][-1].content)]
-    )
+    result = deepseek_llm_flash.with_structured_output(Intent).invoke(
+        [SystemMessage(content="判断用户意图：chat 聊天 / presale 售前咨询 / aftersale 售后退款"),
+         HumanMessage(content=state["messages"][-1].content)])
     return {"intent": result.intent}
-
-def route(state: MainState) -> str:
-    """条件边路由：按意图分发到对应分支"""
-    return state["intent"]
 
 builder = StateGraph(MainState)
 builder.add_node("classify", classify)
 builder.add_node("chat_agent", chat_agent)
 builder.add_node("presale_subgraph", presale_subgraph)
 builder.add_node("aftersale_subgraph", aftersale_subgraph)
-
 builder.add_edge(START, "classify")
-builder.add_conditional_edges("classify", route, {
-    "chat": "chat_agent",
-    "presale": "presale_subgraph",
-    "aftersale": "aftersale_subgraph"
-})
+builder.add_conditional_edges("classify", lambda s: s["intent"],
+                              {"chat": "chat_agent", "presale": "presale_subgraph", "aftersale": "aftersale_subgraph"})
 builder.add_edge("chat_agent", END)
 builder.add_edge("presale_subgraph", END)
 builder.add_edge("aftersale_subgraph", END)
-
 graph = builder.compile(checkpointer=InMemorySaver())
 
-# ================================================================
-# 六、实时对话主循环
-# ================================================================
-def extract_text(content) -> str:
-    """把 v3 stream 的 content（字符串或 content blocks 列表）统一提取为纯文本"""
-    if isinstance(content, str):
-        return content
-    if isinstance(content, list):
-        return "".join(block.get("text", "") for block in content if isinstance(block, dict))
-    return str(content)
-
-def get_user_input(info):
-    """根据中断信息向用户提问并读取输入（字符串 / 字典都支持）"""
-    if isinstance(info, str):
-        return input(f"\n[助手]: {info}\n[用户]: ").strip()
-    show = "\n".join(f"  {k}: {v}" for k, v in info.items())
-    return input(f"\n[助手]: 需要人工确认 - {show}\n[用户]: ").strip()
-
+# 六、实时对话主循环：stream_events(v3) → 输出 token → 遇到中断则 Command(resume=...)
 def run_dialog():
-    """Console 实时对话主循环"""
     config = {"configurable": {"thread_id": "shop-001"}}
-    print("电商网站智能客服助手已就绪。输入 q / exit / 退出 结束。")
-    print("例：推荐点好物 / 这款手机什么配置多钱 / 我的订单 ORD123456 需要退款\n")
-
     while True:
         user_input = input("[用户]: ").strip()
         if user_input.lower() in ("q", "quit", "exit", "退出"):
-            print("助手: 再见，欢迎再次光临！")
             break
-        if not user_input:
-            continue
-
-        stream_input: dict | Command = {"messages": [HumanMessage(content=user_input)]}
-
+        stream_input = {"messages": [HumanMessage(content=user_input)]}
         while True:
             stream = graph.stream_events(stream_input, config=config, version="v3")
-
-            print("【助手】", end="", flush=True)
             for message in stream.messages:
                 for token in message.text:
-                    if token.strip():
-                        print(token, end="", flush=True)
-            print()
-
+                    print(token, end="", flush=True)
             if not stream.interrupted:
-                final_state = stream.output
-                print(f"\n===== 最终回复：{extract_text(final_state['messages'][-1].content)} =====")
-                break
-
-            try:
-                user_response = get_user_input(stream.interrupts[0].value)
-            except (EOFError, KeyboardInterrupt):
-                print("\n[系统] 对话中断，会话结束")
-                return
-
-            stream_input = Command(resume=user_response)
+                break                                   # 本轮完成
+            interrupt_info = stream.interrupts[0].value   # 字符串或字典
+            answer = input(f"\n[助手] {interrupt_info}\n[用户]: ").strip()
+            stream_input = Command(resume=answer)          # 用人工输入恢复，继续内层循环
 
 if __name__ == "__main__":
     run_dialog()

@@ -120,9 +120,9 @@ conda remove --name langchain_v1.2 --all
 
 在IDEA中创建Langchainv12Project项目并指定python环境为“langchain\_v1.2”。
 
-![image.png](https://fynotefile.oss-cn-zhangjiakou.aliyuncs.com/fynote/fyfile/20/1769150403047/e7e1e219d3b549c8a56c046d1b2f223b.jpg)
+![image.png](/langchain/images/ch1-intro-01.jpg)
 
-![image.png](https://fynotefile.oss-cn-zhangjiakou.aliyuncs.com/fynote/fyfile/20/1769150403047/1a7fac8408e84270984a2b8d555cdf29.jpg)
+![image.png](/langchain/images/ch1-intro-02.jpg)
 
 **2) 安装必要依赖**
 

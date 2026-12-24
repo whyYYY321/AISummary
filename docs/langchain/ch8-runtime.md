@@ -502,7 +502,7 @@ print(result2["messages"][-1].content)
 
 以上代码不同的用户提示词不同：
 
-![image.png](https://fynotefile.oss-cn-zhangjiakou.aliyuncs.com/fynote/fyfile/20/1782996501049/e607fbdb217941208659e9ce29237bac.png)
+![image.png](/langchain/images/ch8-runtime-01.png)
 
 #### **8.2.1.2. 消息列表（Messages）**
 
@@ -659,7 +659,7 @@ print(f"Agent 回复:{result2['messages'][-1].content}")
 
 代码运行结果如下：
 
-![image.png](https://fynotefile.oss-cn-zhangjiakou.aliyuncs.com/fynote/fyfile/20/1782996501049/9dbe01ab7318493da79f77dfcd9f6f8d.png)
+![image.png](/langchain/images/ch8-runtime-02.png)
 
 #### **8.2.1.3. 工具选择（Tools）**
 
@@ -752,7 +752,7 @@ if __name__ == "__main__":
 
 以上代码运行结果如下：
 
-![image.png](https://fynotefile.oss-cn-zhangjiakou.aliyuncs.com/fynote/fyfile/20/1782996501049/5ac094c88cab466ebc92067596bed1a9.png)
+![image.png](/langchain/images/ch8-runtime-03.png)
 
 以上代码中需要特别注意：**create\_agent中需要传入全部工具**，这里传入工具只是**注册工具**，即使用到对应工具的时候知道调用什么函数，并不会将工具加载到模型上下文中，当真正执行到“handler(request)”会将工具加入到模型上下文中。但是不能不注册工具直接在“@wrap\_model\_call”中间件中设置对应工具，这样不注册的工具会导致Agent不知道如何调用这些工具从而报错。
 

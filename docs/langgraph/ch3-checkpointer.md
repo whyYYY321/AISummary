@@ -129,7 +129,7 @@ print(snapshot)
 
 以上代码运行后输出如下：
 
-![image.png](https://fynotefile.oss-cn-zhangjiakou.aliyuncs.com/fynote/fyfile/20/1786291750045/c136179045594d9bbae39c0016384144.jpg)
+![image.png](/langgraph/images/ch3-checkpointer-01.jpg)
 
 StateSnapshot对象内容如下：
 
@@ -290,7 +290,7 @@ print("=" * 60)
 
 运行结果如下，bar 在第二次调用后变成了 ['a', 'b', 'a', 'b']——因为每次 invoke 都是一次完整的图执行（START → A → B → END），两次执行的输出被 add 归并器叠加在了一起。
 
-![image.png](https://fynotefile.oss-cn-zhangjiakou.aliyuncs.com/fynote/fyfile/20/1786291750045/d143892abfef4f36b773faff4edfa5fa.jpg)
+![image.png](/langgraph/images/ch3-checkpointer-02.jpg)
 
 ## 3.3. **状态的读取与修改**
 
@@ -365,7 +365,7 @@ print(f"  parent_config:      {snapshot.parent_config}")
 
 运行结果如下：
 
-![image.png](https://fynotefile.oss-cn-zhangjiakou.aliyuncs.com/fynote/fyfile/20/1786291750045/45ca2dc350d442df85df3e172b0ebdbc.jpg)
+![image.png](/langgraph/images/ch3-checkpointer-03.jpg)
 
 ### **3.3.2. 获取状态历史**
 
@@ -430,7 +430,7 @@ if root:
 
 以上代码运行结果如下：
 
-![image.png](https://fynotefile.oss-cn-zhangjiakou.aliyuncs.com/fynote/fyfile/20/1786291750045/fe794ab11d9a4c148e5fc0cb6a90e43e.jpg)
+![image.png](/langgraph/images/ch3-checkpointer-04.jpg)
 
 以上代码注意如下几点：
 
@@ -511,7 +511,7 @@ if __name__ == "__main__":
 
 以上代码运行结果如下：
 
-![image.png](https://fynotefile.oss-cn-zhangjiakou.aliyuncs.com/fynote/fyfile/20/1786291750045/4c98024a3af94f1fab93ad11076435c1.jpg)
+![image.png](/langgraph/images/ch3-checkpointer-05.jpg)
 
 可以看到基于step1进行checkpoint重放，node\_a节点没有执行，只有node\_b节点执行。
 
@@ -606,7 +606,7 @@ if __name__ == "__main__":
 
 以上代码运行结果如下：
 
-![image.png](https://fynotefile.oss-cn-zhangjiakou.aliyuncs.com/fynote/fyfile/20/1786291750045/06645914325f415da1ba92d436455246.jpg)
+![image.png](/langgraph/images/ch3-checkpointer-06.jpg)
 
 以上代码注意如下几点：
 
@@ -698,7 +698,7 @@ if __name__ == "__main__":
 
 以上代码运行结果如下：
 
-![image.png](https://fynotefile.oss-cn-zhangjiakou.aliyuncs.com/fynote/fyfile/20/1786291750045/670c8c42fddd44c4bf95fd24efc8e706.jpg)
+![image.png](/langgraph/images/ch3-checkpointer-07.jpg)
 
 以上代码注意如下几点：
 
@@ -719,7 +719,7 @@ if __name__ == "__main__":
 
 特别注意：持久化存储支持的数据库可以通过“https://pypi.org/search/[”查看，搜索“langgraph-checkpoint-\*”查看对应需要安装的依赖和使用方式。](https://pypi.org/search/?o=&q=langgraph-checkpoint&page=2”查看，搜索“langgraph-checkpoint-*”查看对应需要安装的依赖和使用方式。)
 
-![image.png](https://fynotefile.oss-cn-zhangjiakou.aliyuncs.com/fynote/fyfile/20/1786291750045/985df7200fcb46f0a864e76b3d7703bc.jpg)
+![image.png](/langgraph/images/ch3-checkpointer-08.jpg)
 
 ### **3.5.1. PostgreSQL搭建与操作**
 
@@ -845,13 +845,13 @@ psql连接数据库验证参数解释如下：
 
 按照如下操作通过Navicate连接PostgreSQL。
 
-![image.png](https://fynotefile.oss-cn-zhangjiakou.aliyuncs.com/fynote/fyfile/20/1786291750045/95be5cf300b84ba89a3773661e2518cf.jpg)
+![image.png](/langgraph/images/ch3-checkpointer-09.jpg)
 
-![image.png](https://fynotefile.oss-cn-zhangjiakou.aliyuncs.com/fynote/fyfile/20/1786291750045/9154cd1f5a3d4bebb584f394fab700d2.jpg)
+![image.png](/langgraph/images/ch3-checkpointer-10.jpg)
 
-![image.png](https://fynotefile.oss-cn-zhangjiakou.aliyuncs.com/fynote/fyfile/20/1786291750045/68fa73a6ec99493aa49b3c4a9d393f78.jpg)
+![image.png](/langgraph/images/ch3-checkpointer-11.jpg)
 
-![image.png](https://fynotefile.oss-cn-zhangjiakou.aliyuncs.com/fynote/fyfile/20/1786291750045/13bc662d62bb41b0bd89def012c0859a.jpg)
+![image.png](/langgraph/images/ch3-checkpointer-12.jpg)
 
 新建查询，测试如下语句：
 
@@ -973,7 +973,7 @@ print(f"result:{result}")
 
 以上代码当运行第一次时，在当前代码目录下会生成“checkpoints.db”文件，当第二次运行后会从该文件中获取到上次运行的状态，基于上次状态进行更新状态。
 
-![image.png](https://fynotefile.oss-cn-zhangjiakou.aliyuncs.com/fynote/fyfile/20/1786291750045/e4308f5d016e4206abc41229f0159a62.jpg)
+![image.png](/langgraph/images/ch3-checkpointer-13.jpg)
 
 以上代码需要注意“sqlite3.connect("checkpoints.db", check\_same\_thread=False)”中的check\_same\_thread参数设置为False表示允许多个线程安全地共享同一个连接对象。
 
@@ -1103,7 +1103,7 @@ with PostgresSaver.from_conn_string(DB_URI) as checkpointer:
 
 整个流程是确定的，LLM 只在特定节点被调用（识别意图、生成回复），而不是自主决定整个流程，所以我们这里使用LangGraph来实现这个业务需求。
 
-![image.png](https://fynotefile.oss-cn-zhangjiakou.aliyuncs.com/fynote/fyfile/20/1786291750045/885369804f5f4116bb0a5ccfc528dcad.jpg)
+![image.png](/langgraph/images/ch3-checkpointer-14.jpg)
 
 运行代码前，首先需要运行起来docker中的PostgreSQL:
 
@@ -1129,224 +1129,88 @@ docker start postgres16
 这种模式适合本地开发和调试，所有组件（图定义、Checkpointer、调用逻辑）都在一个 .py 文件中。**Checkpointer 直接在代码里创建并传给 compile()**。
 
 ```python
-"""
-checkpoint 案例
-"""
+"""客服意图路由 + Postgres Checkpointer：同一 thread_id 多轮记忆"""
 import operator
 from typing import Annotated, Literal
 from typing_extensions import TypedDict
 from langchain_core.messages import HumanMessage, AIMessage, SystemMessage, AnyMessage
-
 from langgraph.graph import StateGraph, START, END
 from langgraph.checkpoint.postgres import PostgresSaver
-
 from init_llm import deepseek_llm
 
-# 1. 定义状态
+# 1. 状态：messages 用 add 归并器（追加不覆盖），业务字段每次覆盖
 class ServiceState(TypedDict):
-    """一条客服会话的完整状态"""
-    # 消息历史（add 归并器，追加不覆盖）
     messages: Annotated[list[AnyMessage], operator.add]
+    user_input: str
+    intent: str        # refund / tech / consult / feedback
+    department: str
+    response: str
 
-    # 业务字段（标量，每次覆盖最新值）
-    user_input: str          # 用户最新输入
-    intent: str              # 识别的意图：refund(退款) / tech(技术) / consult(咨询) / feedback(投诉)
-    department: str          # 路由目标部门
-    response: str            # 生成的回复
-
-# 2. 定义节点
+# 2. 节点1：LLM 识别意图（四选一）
 def check_intent(state: ServiceState):
-    """节点1：LLM 识别用户意图（四选一）"""
-    prompt = SystemMessage(content=(
-        "你是一个客服意图识别助手。分析用户消息，判断意图属于以下哪一种：\n"
-        "- refund: 退款、退货、赔偿相关问题\n"
-        "- tech: 产品使用故障、技术问题\n"
-        "- consult: 产品咨询、业务询问\n"
-        "- feedback: 投诉、建议、意见反馈\n"
-        "只回复一个单词：refund / tech / consult / feedback"
-    ))
-
-    user_input = state["user_input"]
-    response = deepseek_llm.invoke([prompt, HumanMessage(content=user_input)])
-
+    prompt = SystemMessage(content="判断用户意图：refund 退款 / tech 技术 / consult 咨询 / feedback 投诉。只回复一个单词。")
+    response = deepseek_llm.invoke([prompt, HumanMessage(content=state["user_input"])])
     intent = response.content.strip().lower()
+    return {"intent": intent,
+            "messages": [AIMessage(content=f"[意图识别] {state['user_input']} -> {intent}")]}
 
-    return {
-        "intent": intent,
-        "messages": [AIMessage(content=f"[意图识别] 用户输入：{user_input}，意图识别为： {intent}")],
-    }
+# 2a-2d. 四个处理节点：同一模式（部门名称 + 角色提示词不同）
+def make_handler(dept: str, role_prompt: str):
+    def handler(state: ServiceState):
+        response = deepseek_llm.invoke([
+            SystemMessage(content=role_prompt + " 回复控制在80字以内。"),
+            HumanMessage(content=state["user_input"]),
+        ])
+        return {"department": dept, "response": response.content,
+                "messages": [AIMessage(content=f"[路由] 已转到{dept}：{response.content}")]}
+    return handler
 
-def handle_refund(state: ServiceState):
-    """节点2a：退款处理组：生成退款相关回复"""
-    response = deepseek_llm.invoke([
-        SystemMessage(content=(
-            "你是退款客服专员。用户想退款或投诉账单问题，请礼貌地了解具体情况，"
-            "并告知退款流程："
-            "   1)核实订单 "
-            "   2)提交退款申请 "
-            "   3)3-5个工作日到账。"
-            "回复控制在80字以内。"
-        )),
-        HumanMessage(content=state["user_input"]),
-    ])
-    return {
-        "department": "退款组",
-        "response": response.content,
-        "messages": [AIMessage(content=f"[路由] 已转到退款组，回复内容：{response.content}")],
-    }
-
-def handle_tech(state: ServiceState):
-    """节点2b：技术支持组：生成技术问题回复"""
-    response = deepseek_llm.invoke([
-        SystemMessage(content=(
-            "你是技术支持工程师。用户遇到了产品使用问题，请先表示理解，"
-            "然后给出排查步骤："
-            "   1)确认问题现象 "
-            "   2)尝试基础排查（重启/更新）"
-            "   3)如无法解决则升级到高级工程师。"
-            "回复控制在80字以内。"
-        )),
-        HumanMessage(content=state["user_input"]),
-    ])
-    return {
-        "department": "技术组",
-        "response": response.content,
-        "messages": [AIMessage(content=f"[路由] 已转到技术组，回复内容：{response.content}")],
-    }
-
-def handle_consult(state: ServiceState):
-    """节点2c：业务咨询组 —— 生成咨询回复"""
-    response = deepseek_llm.invoke([
-        SystemMessage(content=(
-            "你是业务咨询顾问。用户想了解产品信息，请热情、专业地回答问题。"
-            "如果不确定具体细节，请引导用户联系人工客服或查看官网帮助中心。"
-            "回复控制在80字以内。"
-        )),
-        HumanMessage(content=state["user_input"]),
-    ])
-    return {
-        "department": "咨询组",
-        "response": response.content,
-        "messages": [AIMessage(content=f"[路由] 已转到咨询组，回复内容：{response.content}")],
-    }
-
-def handle_feedback(state: ServiceState):
-    """节点2d：投诉建议组：生成反馈回复"""
-    response = deepseek_llm.invoke([
-        SystemMessage(content=(
-            "你是客户关系专员。用户提出了投诉或建议，请真诚道歉或感谢，"
-            "并告知已记录反馈、会尽快改进。对于投诉承诺24小时内由主管回访。"
-            "回复控制在80字以内。"
-        )),
-        HumanMessage(content=state["user_input"]),
-    ])
-    return {
-        "department": "客服组",
-        "response": response.content,
-        "messages": [AIMessage(content=f"[路由] 已转到客服组，回复内容：{response.content}")],
-    }
+handle_refund = make_handler("退款组", "你是退款客服专员，告知退款流程：核实订单→提交申请→3-5工作日到账。")
+handle_tech = make_handler("技术组", "你是技术支持，给出排查步骤：确认现象→重启/更新→升级高级工程师。")
+handle_consult = make_handler("咨询组", "你是业务咨询顾问，热情专业解答产品问题。")
+handle_feedback = make_handler("客服组", "你是客户关系专员，真诚致歉并记录反馈，24小时内主管回访。")
 
 def summarize(state: ServiceState):
-    """节点3：汇总：生成最终处理摘要"""
-    return {
-        "messages": [
-            AIMessage(content=(
-                f"【处理摘要】意图={state['intent']} | "
-                f"部门={state['department']} | "
-                f"回复={state['response']}"
-            ))
-        ],
-    }
+    """节点3：汇总最终处理摘要"""
+    return {"messages": [AIMessage(content=(
+        f"【处理摘要】意图={state['intent']} | 部门={state['department']} | 回复={state['response']}"))]}
 
-# 3. 路由逻辑
-def route_by_intent(
-    state: ServiceState,
-) -> Literal["handle_refund", "handle_tech", "handle_consult", "handle_feedback"]:
-    """按识别的意图路由到对应处理节点"""
-    intent_map = {
-        "refund": "handle_refund",
-        "tech": "handle_tech",
-        "consult": "handle_consult",
-        "feedback": "handle_feedback",
-    }
-    # 如果 LLM 返回了无法识别的意图，默认走咨询
-    return intent_map.get(state["intent"], "handle_consult")
+# 3. 条件边路由函数
+def route_by_intent(state: ServiceState) -> Literal["handle_refund", "handle_tech", "handle_consult", "handle_feedback"]:
+    intent_map = {"refund": "handle_refund", "tech": "handle_tech",
+                  "consult": "handle_consult", "feedback": "handle_feedback"}
+    return intent_map.get(state["intent"], "handle_consult")   # 无法识别默认咨询
 
-# 4. 构建图
+# 4. 建图：START → check_intent → 条件路由 → 4 分支 → 汇聚 summarize → END
 builder = StateGraph(ServiceState)
-
-builder.add_node("check_intent", check_intent)
-builder.add_node("handle_refund", handle_refund)
-builder.add_node("handle_tech", handle_tech)
-builder.add_node("handle_consult", handle_consult)
-builder.add_node("handle_feedback", handle_feedback)
-builder.add_node("summarize", summarize)
-
+for name, fn in [("check_intent", check_intent), ("handle_refund", handle_refund),
+                 ("handle_tech", handle_tech), ("handle_consult", handle_consult),
+                 ("handle_feedback", handle_feedback), ("summarize", summarize)]:
+    builder.add_node(name, fn)
 builder.add_edge(START, "check_intent")
-
-builder.add_conditional_edges(
-    "check_intent",
-    route_by_intent,
-    {
-        "handle_refund": "handle_refund",
-        "handle_tech": "handle_tech",
-        "handle_consult": "handle_consult",
-        "handle_feedback": "handle_feedback",
-    },
-)
-
-# 四个处理分支汇聚到汇总节点
+builder.add_conditional_edges("check_intent", route_by_intent,
+                              ["handle_refund", "handle_tech", "handle_consult", "handle_feedback"])
 for node in ["handle_refund", "handle_tech", "handle_consult", "handle_feedback"]:
     builder.add_edge(node, "summarize")
-
 builder.add_edge("summarize", END)
 
-# 5. 运行
+# 5. 运行：注入 Checkpointer，按 thread_id 保存/恢复状态
 if __name__ == "__main__":
-    # 替换为你的实际连接信息
     DB_URI = "postgresql://postgres:postgres123@192.168.179.5:5432/langgraph_db"
-
     with PostgresSaver.from_conn_string(DB_URI) as checkpointer:
         checkpointer.setup()
         graph = builder.compile(checkpointer=checkpointer)
 
-        # 5.1 绘制图
-        png_data = graph.get_graph().draw_mermaid_png()
-
-        with open("service_graph.png", "wb") as f:
-            f.write(png_data)
-        print("图片已保存到 service_graph.png")
-
-        # 5.2 模拟四个用户发送不同消息
-        MESSAGES = [
-            ("user_001", "我上周买的耳机有杂音，我要退货退款！"),
-            ("user_002", "你好，请问你们的企业版和个人版有什么区别？"),
-            ("user_003", "你们的App更新之后就一直在闪退，根本用不了！"),
-            ("user_004", "App更新后一直闪退，怎么解决？"),
-        ]
-
-        for thread_id, msg in MESSAGES:
-            config = {"configurable": {"thread_id": thread_id}}
-
-            result = graph.invoke(
-                {
-                    "messages": [HumanMessage(content=msg)],
-                    "user_input": msg,
-                    "intent": "",
-                    "department": "",
-                    "response": "",
-                },
-                config,
-            )
-            print("="*60)
-            print(f"对话内容：{msg}; 意图: {result['intent']} ;部门: {result['department']}")
-            print(f"回复: {result['response']}")
-            print("result:", result)
+        # 同一 thread_id 的多轮调用共享历史；换 thread_id 就是新会话
+        config = {"configurable": {"thread_id": "user_001"}}
+        r1 = graph.invoke({"user_input": "我买的商品坏了，要求退款", "messages": []}, config=config)
+        r2 = graph.invoke({"user_input": "那多久能到账？", "messages": []}, config=config)
+        print(len(r2["messages"]), r2["messages"][-1].content)
 ```
 
 以上代码运行结果如下：
 
-![image.png](https://fynotefile.oss-cn-zhangjiakou.aliyuncs.com/fynote/fyfile/20/1786291750045/c07addc78d4f405899df07999f99708b.jpg)
+![image.png](/langgraph/images/ch3-checkpointer-15.jpg)
 
 当多次重复运行代码后，可以看到最终每个thread\_id输出的result['messages']会有之前的状态。
 
@@ -1425,148 +1289,19 @@ checkpointer.py代码注意如下几点：
 graph.py代码如下：
 
 ```python
+# graph.py —— 通过 langgraph dev 运行：不传 checkpointer，从 langgraph.json 读取配置自动注入
 import operator
 from typing import Annotated, Literal
 from typing_extensions import TypedDict
 from langchain_core.messages import HumanMessage, AIMessage, SystemMessage, AnyMessage
-
 from langgraph.graph import StateGraph, START, END
-
 from init_llm import deepseek_llm
 
-# 1. 定义状态
-class ServiceState(TypedDict):
-    """一条客服会话的完整状态"""
-    # 消息历史（add 归并器，追加不覆盖）
-    messages: Annotated[list[AnyMessage], operator.add]
-
-    # 业务字段（标量，每次覆盖最新值）
-    user_input: str          # 用户最新输入
-    intent: str              # 识别的意图：refund(退款) / tech(技术) / consult(咨询) / feedback(投诉)
-    department: str          # 路由目标部门
-    response: str            # 生成的回复
-
-# 2. 定义节点
-def check_intent(state: ServiceState):
-    """节点1：LLM 识别用户意图（四选一）"""
-    prompt = SystemMessage(content=(
-        "你是一个客服意图识别助手。分析用户消息，判断意图属于以下哪一种：\n"
-        "- refund: 退款、退货、赔偿相关问题\n"
-        "- tech: 产品使用故障、技术问题\n"
-        "- consult: 产品咨询、业务询问\n"
-        "- feedback: 投诉、建议、意见反馈\n"
-        "只回复一个单词：refund / tech / consult / feedback"
-    ))
-
-    user_input = state["user_input"]
-    response = deepseek_llm.invoke([prompt, HumanMessage(content=user_input)])
-
-    intent = response.content.strip().lower()
-
-    return {
-        "intent": intent,
-        "messages": [AIMessage(content=f"[意图识别] 用户输入：{user_input}，意图识别为： {intent}")],
-    }
-
-def handle_refund(state: ServiceState):
-    """节点2a：退款处理组：生成退款相关回复"""
-    response = deepseek_llm.invoke([
-        SystemMessage(content=(
-            "你是退款客服专员。用户想退款或投诉账单问题，请礼貌地了解具体情况，"
-            "并告知退款流程："
-            "   1)核实订单 "
-            "   2)提交退款申请 "
-            "   3)3-5个工作日到账。"
-            "回复控制在80字以内。"
-        )),
-        HumanMessage(content=state["user_input"]),
-    ])
-    return {
-        "department": "退款组",
-        "response": response.content,
-        "messages": [AIMessage(content=f"[路由] 已转到退款组，回复内容：{response.content}")],
-    }
-
-def handle_tech(state: ServiceState):
-    """节点2b：技术支持组：生成技术问题回复"""
-    response = deepseek_llm.invoke([
-        SystemMessage(content=(
-            "你是技术支持工程师。用户遇到了产品使用问题，请先表示理解，"
-            "然后给出排查步骤："
-            "   1)确认问题现象 "
-            "   2)尝试基础排查（重启/更新）"
-            "   3)如无法解决则升级到高级工程师。"
-            "回复控制在80字以内。"
-        )),
-        HumanMessage(content=state["user_input"]),
-    ])
-    return {
-        "department": "技术组",
-        "response": response.content,
-        "messages": [AIMessage(content=f"[路由] 已转到技术组，回复内容：{response.content}")],
-    }
-
-def handle_consult(state: ServiceState):
-    """节点2c：业务咨询组 —— 生成咨询回复"""
-    response = deepseek_llm.invoke([
-        SystemMessage(content=(
-            "你是业务咨询顾问。用户想了解产品信息，请热情、专业地回答问题。"
-            "如果不确定具体细节，请引导用户联系人工客服或查看官网帮助中心。"
-            "回复控制在80字以内。"
-        )),
-        HumanMessage(content=state["user_input"]),
-    ])
-    return {
-        "department": "咨询组",
-        "response": response.content,
-        "messages": [AIMessage(content=f"[路由] 已转到咨询组，回复内容：{response.content}")],
-    }
-
-def handle_feedback(state: ServiceState):
-    """节点2d：投诉建议组：生成反馈回复"""
-    response = deepseek_llm.invoke([
-        SystemMessage(content=(
-            "你是客户关系专员。用户提出了投诉或建议，请真诚道歉或感谢，"
-            "并告知已记录反馈、会尽快改进。对于投诉承诺24小时内由主管回访。"
-            "回复控制在80字以内。"
-        )),
-        HumanMessage(content=state["user_input"]),
-    ])
-    return {
-        "department": "客服组",
-        "response": response.content,
-        "messages": [AIMessage(content=f"[路由] 已转到客服组，回复内容：{response.content}")],
-    }
-
-def summarize(state: ServiceState):
-    """节点3：汇总：生成最终处理摘要"""
-    return {
-        "messages": [
-            AIMessage(content=(
-                f"【处理摘要】意图={state['intent']} | "
-                f"部门={state['department']} | "
-                f"回复={state['response']}"
-            ))
-        ],
-    }
-
-# 3. 路由逻辑
-def route_by_intent(
-    state: ServiceState,
-) -> Literal["handle_refund", "handle_tech", "handle_consult", "handle_feedback"]:
-    """按识别的意图路由到对应处理节点"""
-    intent_map = {
-        "refund": "handle_refund",
-        "tech": "handle_tech",
-        "consult": "handle_consult",
-        "feedback": "handle_feedback",
-    }
-    # 如果 LLM 返回了无法识别的意图，默认走咨询
-    return intent_map.get(state["intent"], "handle_consult")
-
+# 1. 状态 / 2. 节点（check_intent、make_handler 生成的四个 handle_*、summarize）
+#    与上一节“python脚本直接运行”完全相同，此处省略节点实现
+# 3. 路由逻辑 route_by_intent 同前
 # 4. 构建图
 builder = StateGraph(ServiceState)
-
 builder.add_node("check_intent", check_intent)
 builder.add_node("handle_refund", handle_refund)
 builder.add_node("handle_tech", handle_tech)
@@ -1575,25 +1310,13 @@ builder.add_node("handle_feedback", handle_feedback)
 builder.add_node("summarize", summarize)
 
 builder.add_edge(START, "check_intent")
-
-builder.add_conditional_edges(
-    "check_intent",
-    route_by_intent,
-    {
-        "handle_refund": "handle_refund",
-        "handle_tech": "handle_tech",
-        "handle_consult": "handle_consult",
-        "handle_feedback": "handle_feedback",
-    },
-)
-
-# 四个处理分支汇聚到汇总节点
+builder.add_conditional_edges("check_intent", route_by_intent,
+                              ["handle_refund", "handle_tech", "handle_consult", "handle_feedback"])
 for node in ["handle_refund", "handle_tech", "handle_consult", "handle_feedback"]:
     builder.add_edge(node, "summarize")
-
 builder.add_edge("summarize", END)
 
-# 不传 checkpointer，通过langgraph dev 从 langgraph.json 读取配置自动注入
+# 不传 checkpointer，由 langgraph dev 依据配置自动注入
 graph = builder.compile()
 ```
 
@@ -1696,7 +1419,7 @@ docker start postgres16
 
 在项目中断启动LangGraph dev:
 
-![image.png](https://fynotefile.oss-cn-zhangjiakou.aliyuncs.com/fynote/fyfile/20/1786291750045/dadaeb38b51e45608d535820149aeba7.jpg)
+![image.png](/langgraph/images/ch3-checkpointer-16.jpg)
 
 **3.** **启动client.py****，输入如下对话**
 

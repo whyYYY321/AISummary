@@ -27,10 +27,6 @@ HITL 的典型适用场景包括：
 如下案例代码演示如何使用HumanInTheLoopMiddleWare，该案例中创建三个工具get\_weather、read\_file、delete\_file，在进行文件删除时需要人工介入，其他工具执行无需人工介入。
 
 ```python
-"""
-该案例展示如何使用 HumanInTheLoopMiddleware 来对工具调用进行人工审批，调用工具时需要人工介入确认。
-"""
-
 from langchain.agents import create_agent
 from langchain.agents.middleware import HumanInTheLoopMiddleware
 from langchain.tools import tool
@@ -39,31 +35,22 @@ from langgraph.types import Command
 
 from init_llm import deepseek_llm
 
-# ===== 1. 定义工具 =====
-@tool
-def get_weather(city: str) -> str:
-    """获取指定城市的天气信息。"""
-    return f"{city}的天气为晴朗，25°C。"
-
-@tool
-def read_file(file_path: str) -> str:
-    """读取指定文件"""
-    return f"文件 {file_path} 已成功读取！"
-
+# 1. 定义工具（get_weather / read_file / delete_file，均为模拟返回）
 @tool
 def delete_file(file_path: str) -> str:
     """删除指定文件"""
     return f"文件 {file_path} 已成功删除！"
+# ...（其余工具同理，省略）
 
-# ===== 2. 创建带人机协同的智能体 =====
+# 2. 创建智能体：interrupt_on 决定哪些工具需要人工确认
 agent = create_agent(
     model=deepseek_llm,
     tools=[get_weather, read_file, delete_file],
     middleware=[
         HumanInTheLoopMiddleware(
             interrupt_on={
-                "read_file": False, # 读取文件不需要人工确认
-                "delete_file": True,  # 删除文件需要人工确认
+                "read_file": False,     # 不需要人工确认
+                "delete_file": True,    # 需要人工确认
             },
             description_prefix="需要人工确认：是否确认删除文件",
         ),
@@ -72,42 +59,25 @@ agent = create_agent(
     system_prompt="你是一个智能助手，可以回答用户问题。",
 )
 
-# ===== 3. 运行流程（展示中断→人工确认→恢复的过程）=====
+# 3. 首次调用：遇到 delete_file 时会中断暂停
 config = {"configurable": {"thread_id": "session_01"}}
 result1 = agent.invoke(
-{"messages": [{"role": "user", "content": "首先给我查询北京天气，然后读取a.txt文件，最后再给我删除这个文件"}]},
+    {"messages": [{"role": "user", "content": "先查北京天气，再读 a.txt，最后删除它"}]},
     config=config,
     version="v2",
 )
 
-# 打印运行结果
-print("result1:", result1)
-
-# 查看是否触发了中断
 if result1.interrupts:
     req = result1.interrupts[0].value["action_requests"][0]
-    print("\n" + "=" * 60)
-    print(f"Agent 已暂停！等待人工确认中...")
-    print("=" * 60)
-    print(f"   待确认操作：{req['name']}")
-    print(f"   参数：{req['args']}")
-    print(f"   描述：{req['description']}")
-else:
-    print(f"\n[Agent回复]: {result1.value['messages'][-1].content}")
+    print(req["name"], req["args"], req["description"])  # 待确认操作
 
-print("\n"+"*"*60+"\n")
-print("\n" + "=" * 60)
-print("模拟人工确认删除文件：approve 批准")
-print("=" * 60)
+# 4. 人工批准后，用 Command(resume=...) 恢复执行
 result2 = agent.invoke(
     Command(resume={"decisions": [{"type": "approve"}]}),
     config=config,
     version="v2",
 )
-
-print("result2:", result2)
-
-print(f"最终大模型回复:\n {result2.value['messages'][-1].content}")
+print(result2.value["messages"][-1].content)
 ```
 
 以上代码Agent中设置了HumanInTheLoopMiddleware：
@@ -130,11 +100,11 @@ middleware=[
 
 代码执行后，对话涉及到调用“delete\_file”工具调用时会进行中断操作，result1结果如下：
 
-![image.png](https://fynotefile.oss-cn-zhangjiakou.aliyuncs.com/fynote/fyfile/20/1780673093089/0736902f31c54c36bcf1bdf64e1b9db7.jpg)
+![image.png](/langchain/images/ch6-hitl-01.jpg)
 
 调用“delete\_file”工具中断后，需要人工介入，这里模拟人工介入通过批准执行该工具，最终执行result2结果如下：
 
-![image.png](https://fynotefile.oss-cn-zhangjiakou.aliyuncs.com/fynote/fyfile/20/1780673093089/7edca42b0ddf46d1b20195b5061d5498.jpg)
+![image.png](/langchain/images/ch6-hitl-02.jpg)
 
 以上代码其他注意点如下：
 
@@ -252,44 +222,25 @@ print(result.interrupts)
 如下示例中可以看到输出的中断信息：
 
 ```python
-"""
-该案例展示 获取中断信息
-"""
-
 from langchain.agents import create_agent
 from langchain.agents.middleware import HumanInTheLoopMiddleware
 from langchain.tools import tool
 from langgraph.checkpoint.memory import InMemorySaver
-from langgraph.types import Command
 
 from init_llm import deepseek_llm
 
-# ===== 1. 定义工具 =====
-@tool
-def read_file(file_path: str) -> str:
-    """读取指定文件"""
-    return f"文件 {file_path} 已成功读取！"
+# 1. 定义工具（read_file / write_file / delete_file，省略）
 
-@tool
-def write_file(file_path: str) -> str:
-    """向指定文件写入数据"""
-    return f"文件 {file_path} 已成功写入！"
-
-@tool
-def delete_file(file_path: str) -> str:
-    """删除指定文件"""
-    return f"文件 {file_path} 已成功删除！"
-
-# ===== 2. 创建带人机协同的智能体 =====
+# 2. interrupt_on 的两种写法：布尔值 或 配置字典
 agent = create_agent(
     model=deepseek_llm,
-    tools=[ read_file, write_file, delete_file],
+    tools=[read_file, write_file, delete_file],
     middleware=[
         HumanInTheLoopMiddleware(
             interrupt_on={
                 "read_file": False,
                 "write_file": {"allowed_decisions": ["approve", "reject"]},
-                "delete_file": {"allowed_decisions": ["approve", "reject"],"description":"是否删除文件？"},
+                "delete_file": {"allowed_decisions": ["approve", "reject"], "description": "是否删除文件？"},
             },
             description_prefix="需要人工介入，确认本次操作",
         ),
@@ -298,33 +249,22 @@ agent = create_agent(
     system_prompt="你是一个智能助手，可以回答用户问题。",
 )
 
-# ===== 3. 运行并获取中断信息 =====
+# 3. 运行并查看中断信息
 config = {"configurable": {"thread_id": "session_01"}}
 result = agent.invoke(
-{"messages": [{"role": "user", "content": "首先读取a.txt文件，然后向a.txt文件写入数据'hello world'，最后再给我删除这个文件"}]},
+    {"messages": [{"role": "user", "content": "读取 a.txt，写入 hello world，然后删除它"}]},
     config=config,
     version="v2",
 )
 
-# 打印运行结果
-print("result:", result)
-
-# 查看是否触发了中断
 if result.interrupts:
     req = result.interrupts[0].value["action_requests"][0]
-    print("\n" + "=" * 60)
-    print(f"Agent 已暂停！等待人工确认中...")
-    print("=" * 60)
-    print(f"   待确认操作：{req['name']}")
-    print(f"   参数：{req['args']}")
-    print(f"   描述：{req['description']}")
-else:
-    print(f"\n[Agent回复]: {result.value['messages'][-1].content}")
+    print(req["name"], req["args"], req["description"])
 ```
 
 运行代码后调用到write\_file 工具时，触发中断，通过“result.interrupts”可以获取到中断信息：
 
-![image.png](https://fynotefile.oss-cn-zhangjiakou.aliyuncs.com/fynote/fyfile/20/1780673093089/b473f79b8a2443c5a0642a9020ced539.jpg)
+![image.png](/langchain/images/ch6-hitl-03.jpg)
 
 ### **6.4.2. 响应中断信息**
 
@@ -375,10 +315,6 @@ agent.invoke(
 如下案例模拟工单管理系统，对于删除用户操作进行人工介入处理,用户可以接受也可以拒绝删除用户操作。
 
 ```python
-"""
-案例：模拟工单管理系统，对于删除用户操作进行人工介入处理
-"""
-
 from langchain.agents import create_agent
 from langchain.agents.middleware import HumanInTheLoopMiddleware
 from langchain.tools import tool
@@ -387,18 +323,9 @@ from langgraph.types import Command
 
 from init_llm import deepseek_llm
 
-# ===== 1. 定义工具 =====
-@tool
-def query_user_info(user_id: str) -> str:
-    """查询用户基本信息"""
-    return f"用户 {user_id} 共有订单23笔，账户余额¥520.00。"
+# 1. 定义工具（query_user_info / delete_user_info，省略）
 
-@tool
-def delete_user_info(user_id: str) -> str:
-    """删除用户数据信息"""
-    return f"用户 {user_id} 的所有记录已删除。"
-
-# ===== 2. 创建智能体 =====
+# 2. 创建智能体
 agent = create_agent(
     model=deepseek_llm,
     tools=[query_user_info, delete_user_info],
@@ -409,88 +336,57 @@ agent = create_agent(
                 "delete_user_info": {
                     "allowed_decisions": ["approve", "reject"],
                     "description": "请确认是否删除用户数据?",
-                }
+                },
             },
-            description_prefix="消息中断，需要人工介入"
-        ),
+            description_prefix="消息中断，需要人工介入",
+        )
     ],
     checkpointer=InMemorySaver(),
-    system_prompt="你是用户数据管理员，当删除用户数据时，"
-                  "首先调用query_user_info工具查询用户信息，"
-                  "再调用delete_user_info工具来删除用户数据。"
+    system_prompt="你是用户数据管理员，删除用户数据时先查后删。",
 )
 
-# ===== 3. 运行并获取中断信息并进行处理 =====
+# 3. 运行：会停在 delete_user_info 前
 config = {"configurable": {"thread_id": "session_01"}}
-print("=" * 60)
-print("请求：删除用户 user1 的所有数据记录")
-print("=" * 60)
-
 result = agent.invoke(
-    {"messages": [{"role": "user","content": "请删除用户 user1 的所有数据记录"}]},
+    {"messages": [{"role": "user", "content": "请删除用户 user1 的所有数据记录"}]},
     config=config,
     version="v2",
 )
 
 if result.interrupts:
-    print("触发中断，result:", result)
-
-    # 1.输出中断信息
+    # 1) 读取中断信息
     req = result.interrupts[0].value["action_requests"][0]
-    print(f"\n Agent 暂停！申请的操作：")
-    print(f"   -待调用工具：{req['name']}")
-    print(f"   -参数：{req['args']}")
-    print(f"   -中断描述：{req['description']}")
+    print(req["name"], req["args"], req["description"])
+    # 2) 当前工具允许的决策类型
+    allowed = result.interrupts[0].value["review_configs"][0]["allowed_decisions"]
 
-    # 2. 获取当前工具允许的决策类型
-    allowed_decisions = result.interrupts[0].value["review_configs"][0]['allowed_decisions']
-    print(f"   允许的决策类型：{allowed_decisions}")
-
-    # 3. 等待用户输入决策内容，只能输入允许的决策类型中的一个
-    while True:
-        decision = input(f"\n请输入决策类型 (选择其中一个：{allowed_decisions}): ").strip().lower()
-        if decision in allowed_decisions:
-            break
-        print(f"无效输入，请输入 {allowed_decisions} 中的一个，当前输入：{decision}")
-
-    # 4.根据用户输入的决策类型，生成恢复执行的命令
+    # 3) 根据用户输入构造恢复命令
+    decision = input(f"请输入决策 {allowed}: ").strip().lower()
     if decision == "approve":
-        # 批准执行操作
         resume_cmd = Command(resume={"decisions": [{"type": "approve"}]})
     elif decision == "reject":
-        # 拒绝操作
-        reason = input("请输入拒绝原因: ").strip()
-        if not reason:
-            reason = "用户拒绝了该操作"
-        resume_cmd = Command(
-            resume={"decisions": [{"type": "reject", "message": f"用户拒绝了该操作，原因：{reason}"}]}
-        )
-    else:
-        print("未知决策类型，无法处理。")
-
-    # 5. 执行恢复执行的命令
+        reason = input("拒绝原因: ").strip() or "用户拒绝了该操作"
+        resume_cmd = Command(resume={"decisions": [
+            {"type": "reject", "message": f"用户拒绝了该操作，原因：{reason}"}
+        ]})
+    # 4) 恢复执行
     result = agent.invoke(resume_cmd, config=config, version="v2")
-    print("恢复执行后最终 result:", result)
-    print(f"\n [Agent回复]：{result.value['messages'][-1].content}")
-
-else:
-    print("未触发中断，result:", result)
-    print(f"[Agent回复]: {result.value['messages'][-1].content}")
+    print(result.value["messages"][-1].content)
 ```
 
 以上代码中涉及到中断进行人工介入时，首先输出中断的信息，然后获取到工具对应允许的决策类型，让用户输入这些决策类型中的一种，最后根据用户输入的决策类型生成恢复执行的命令并执行，得到最终大模型回复的结果。
 
 如果用户选择“approve”，输出结果如下：
 
-![image.png](https://fynotefile.oss-cn-zhangjiakou.aliyuncs.com/fynote/fyfile/20/1780673093089/da6f5fe1a023487bab8ca875c44bb883.jpg)
+![image.png](/langchain/images/ch6-hitl-04.jpg)
 
 如果用户选择“reject”，需要输入拒绝原因，输出结果如下：
 
-![image.png](https://fynotefile.oss-cn-zhangjiakou.aliyuncs.com/fynote/fyfile/20/1780673093089/7b2d0763922f444f9cd3806fcd49260e.jpg)
+![image.png](/langchain/images/ch6-hitl-05.jpg)
 
 注意：当用户选择“reject”后，在对话上下文中也返回了ToolMessage，但ToolMessage中会多一个“status=error”的信息，说明工具根本没有执行，并且返回的该Message中会显示拒绝工具执行的消息，这也是“reject”与“respond”的主要区别。
 
-![image.png](https://fynotefile.oss-cn-zhangjiakou.aliyuncs.com/fynote/fyfile/20/1780673093089/0cc052c775cc424db42d20f6209c53af.jpg)
+![image.png](/langchain/images/ch6-hitl-06.jpg)
 
 #### **6.4.2.3. 修改后执行（edit）**
 
@@ -519,10 +415,6 @@ agent.invoke(
 如下案例模拟电商运营后台，Agent执行过程中对一些商品按要求打 5 折，人工介入时修改商品参数和折扣参数再执行工具。
 
 ```python
-"""
-案例：商品打折工具调用时人工介入修改参数
-"""
-
 from langchain.agents import create_agent
 from langchain.agents.middleware import HumanInTheLoopMiddleware
 from langchain.tools import tool
@@ -531,41 +423,26 @@ from langgraph.types import Command
 
 from init_llm import deepseek_llm
 
-# ===== 1. 模拟商品数据库 =====
-
 PRODUCTS = {
     "P001": {"name": "AirPods Pro", "price": 1000},
     "P002": {"name": "iPhone 15", "price": 2000},
     "P003": {"name": "MacBook Air", "price": 3000},
 }
 
-# ===== 2. 定义工具 =====
 @tool
 def batch_update_discount(product_ids: list, discount_rate: float) -> str:
-    """
-    批量更新商品折扣
-    Args:
-        product_ids: 商品ID列表，如 ["P001", "P002"]
-        discount_rate: 折扣率，0.1~1.0，如 0.5 表示打5折
-    """
-    results = []
-    for pid in product_ids:
-        if pid in PRODUCTS:
-            product_name = PRODUCTS[pid]['name']
-            price = PRODUCTS[pid]["price"]
-            new_price = price * discount_rate
-            results.append(f"{product_name}: 原价¥{price} → ¥{new_price}")
+    """批量更新商品折扣；discount_rate 0.1~1.0"""
+    results = [f"{PRODUCTS[p]['name']}: {PRODUCTS[p]['price']} → {PRODUCTS[p]['price'] * discount_rate}"
+               for p in product_ids if p in PRODUCTS]
     return "折扣更新完成：\n" + "\n".join(results)
 
 @tool
 def query_product(product_id: str) -> str:
     """查询商品信息"""
     p = PRODUCTS.get(product_id)
-    product_name = p['name']
-    price = p['price']
-    return f"{product_name} 当前售价 ¥{price}" if p else "未找到"
+    return f"{p['name']} 当前售价 ¥{p['price']}" if p else "未找到"
 
-# ===== 3. 创建智能体 =====
+# 创建智能体：允许 approve / edit / reject
 agent = create_agent(
     model=deepseek_llm,
     tools=[query_product, batch_update_discount],
@@ -577,103 +454,42 @@ agent = create_agent(
                     "allowed_decisions": ["approve", "edit", "reject"],
                     "description": "请确认批量折扣修改请求",
                 },
-
             },
             description_prefix="消息中断，需要人工介入",
         ),
     ],
     checkpointer=InMemorySaver(),
-    system_prompt="""你是电商运营助手。当用户要求修改商品折扣时，请按照以下步骤操作：
-                    1. 首先调用query_product查询商品信息
-                    2. 然后直接调用batch_update_discount工具来修改折扣
-                    注意：你的工具调用可能会被人工审核并修改参数。如果工具执行结果与你预期的参数不一致，说明人工审核者已经调整了请求，请直接接受该结果并向用户确认完成，不要重新发起工具调用。
-                    """,
+    system_prompt="你是电商运营助手，修改折扣前先查商品；人工调整参数后直接接受结果即可。",
 )
 
-# ===== 4. 运行并获取中断信息并进行处理  =====
-
 config = {"configurable": {"thread_id": "session_01"}}
-print("=" * 60)
-print("请求：给 P001 和 P002 打5折")
-print("=" * 60)
-
 result = agent.invoke(
-    {"messages": [{
-        "role": "user",
-        "content": "给 P001 和 P002 打5折"
-    }]},
+    {"messages": [{"role": "user", "content": "给 P001 和 P002 打5折"}]},
     config=config,
     version="v2",
 )
 
 if result.interrupts:
-    print("触发中断，result:", result)
-
-    # 1.输出中断信息
     req = result.interrupts[0].value["action_requests"][0]
-    print(f"\n Agent 暂停！申请的操作：")
-    print(f"   -待调用工具：{req['name']}")
-    print(f"   -参数：{req['args']}")
-    print(f"   -中断描述：{req['description']}")
+    print(req["name"], req["args"], req["description"])
 
-    # 2. 获取当前工具允许的决策类型
-    allowed_decisions = result.interrupts[0].value["review_configs"][0]['allowed_decisions']
-    print(f"   允许的决策类型：{allowed_decisions}")
-
-    # 3. 等待用户输入决策内容，只能输入允许的决策类型中的一个
-    while True:
-        decision = input(f"\n请输入决策类型 (选择其中一个：{allowed_decisions}): ").strip().lower()
-        if decision in allowed_decisions:
-            break
-        print(f"无效输入，请输入 {allowed_decisions} 中的一个，当前输入：{decision}")
-
-    # 4.根据用户输入的决策类型，生成恢复执行的命令
-    if decision == "approve":
-        # 批准执行操作
-        resume_cmd = Command(resume={"decisions": [{"type": "approve"}]})
-    elif decision == "reject":
-        # 拒绝操作
-        reason = input("请输入拒绝原因: ").strip()
-        if not reason:
-            reason = "用户拒绝了该操作"
-        resume_cmd = Command(
-            resume={"decisions": [{"type": "reject", "message": f"用户拒绝了该操作，原因：{reason}"}]}
-        )
-    elif decision == "edit":
-        # 修改操作
-        new_product_id_list = input("请输入新的商品ID列表（如 P001,P002,P003）: ").strip().split(',')
-        new_discount_rate = float(input("请输入新的折扣率（0.1~1.0）: ").strip())
-
-        resume_cmd = Command(
-            resume={"decisions": [
-                {
-                    "type": "edit",
-                    "edited_action": {
-                        "name": "batch_update_discount",
-                        "args": {
-                            "product_ids": new_product_id_list,
-                            "discount_rate": new_discount_rate
-                        }
-                    },
-                }
-            ]}
-        )
-    else:
-        print("未知决策类型，无法处理。")
-
-    # 5. 执行恢复执行的命令
+    # 人工选择 edit：修改工具参数后恢复（approve / reject 写法同前）
+    resume_cmd = Command(resume={"decisions": [
+        {
+            "type": "edit",
+            "edited_action": {
+                "name": "batch_update_discount",
+                "args": {"product_ids": ["P001", "P002", "P003"], "discount_rate": 0.7},
+            },
+        }
+    ]})
     result = agent.invoke(resume_cmd, config=config, version="v2")
-    print("恢复执行后最终 result:", result)
-    print(f"\n [Agent回复]：{result.value['messages'][-1].content}")
-
-else:
-    print("未触发中断，result:", result)
-    print(f"[Agent回复]: {result.value['messages'][-1].content}")
+    print(result.value["messages"][-1].content)
 ```
 
 以上代码在调用“batch\_update\_discount”工具时进行人工介入，当用户选择“edit”时，可以输入调用该工具的新的参数，进而调用工具时使用新的参数，最终得到结果：
 
-![image.png](https://fynotefile.oss-cn-zhangjiakou.aliyuncs.com/fynote/fyfile/20/1780673093089/f59379976d5e42a79c59a6d86b1ec6c0.jpg)
+![image.png](/langchain/images/ch6-hitl-07.jpg)
 
 特别注意：
 
@@ -704,10 +520,6 @@ agent.invoke(
 如下案例模拟客服场景，Agent中有一个ask\_customer工具本身不做任何事，专门等真人来回复确认的消息，用户使用 respond 直接提供回复答案，ask\_customer工具中逻辑不会被调用。
 
 ```python
-"""
-案例：respond 决策 —— 直接返回人工回复内容
-"""
-
 from langchain.agents import create_agent
 from langchain.agents.middleware import HumanInTheLoopMiddleware
 from langchain.tools import tool
@@ -716,16 +528,10 @@ from langgraph.types import Command
 
 from init_llm import deepseek_llm
 
-# ===== 1. 定义工具 =====
-
+# 1. 工具：ask_customer 只是占位，真正的"返回值"来自人工 respond
 @tool
 def ask_customer(question: str) -> str:
-    """
-    向客户询问确认信息（占位工具——由人工回复来实现）
-    注意：这个工具本身不做任何事，它的"返回值"就是人工的回复
-    """
-    # 正常流程下这个函数体不会被执行——respond 决策会跳过工具执行
-    # 但如果有人错误地配置为 approve，这个函数会被调用
+    """向客户询问确认信息（占位工具）"""
     raise RuntimeError("ask_customer 必须由人工回复，不允许直接执行！")
 
 @tool
@@ -733,12 +539,9 @@ def query_order(order_id: str) -> str:
     """查询订单信息"""
     return f"订单 {order_id}：已付款，待发货，金额 ¥299.00"
 
-@tool
-def update_shipping_address(order_id: str, address: str) -> str:
-    """更新收货地址"""
-    return f"订单 {order_id} 的收货地址已更新为：{address}"
+# update_shipping_address 略
 
-# ===== 2. 创建智能体 =====
+# 2. 创建智能体：ask_customer 仅允许 respond 决策
 agent = create_agent(
     model=deepseek_llm,
     tools=[query_order, ask_customer, update_shipping_address],
@@ -756,81 +559,34 @@ agent = create_agent(
         ),
     ],
     checkpointer=InMemorySaver(),
-    system_prompt=(
-        "你是电商客服助手。如果需要向客户确认信息，请使用 ask_customer 工具。"
-        "收到客户回复后，再执行后续操作（如修改地址、处理退款等）。"
-    ),
+    system_prompt="你是电商客服助手，需要向客户确认信息时调用 ask_customer。",
 )
 
-# ===== 3. 运行并获取中断信息并进行处理  =====
-
+# 3. 运行：while 处理可能出现的多次中断
 config = {"configurable": {"thread_id": "session_01"}}
-print("=" * 60)
-print("请求：客户要修改收货地址，先确认新地址")
-print("=" * 60)
-
 result = agent.invoke(
-    {"messages": [{
-        "role": "user",
-        "content": "订单 ORD-001 的客户想修改收货地址，帮我跟客户确认一下新地址"
-    }]},
+    {"messages": [{"role": "user", "content": "订单 ORD-001 想改收货地址，先跟客户确认新地址"}]},
     config=config,
     version="v2",
 )
 
-# 使用 while 循环处理可能出现的多次中断
 while result.interrupts:
-    print("触发中断，result:", result)
-
-    # 1.输出中断信息
     req = result.interrupts[0].value["action_requests"][0]
-    print(f"\n Agent 暂停！申请的操作：")
-    print(f"   -待调用工具：{req['name']}")
-    print(f"   -参数：{req['args']}")
-    print(f"   -中断描述：{req['description']}")
+    print(req["name"], req["args"], req["description"])
 
-    # 2. 获取当前工具允许的决策类型
-    allowed_decisions = result.interrupts[0].value["review_configs"][0]['allowed_decisions']
-    print(f"   允许的决策类型：{allowed_decisions}")
-
-    # 3. 等待用户输入决策内容，只能输入允许的决策类型中的一个
-    while True:
-        decision = input(f"\n请输入决策类型 (选择其中一个：{allowed_decisions}): ").strip().lower()
-        if decision in allowed_decisions:
-            break
-        print(f"无效输入，请输入 {allowed_decisions} 中的一个，当前输入：{decision}")
-
-    # 4.根据用户输入的决策类型，生成恢复执行的命令
-    if decision == "approve":
-        # 批准执行操作
-        resume_cmd = Command(resume={"decisions": [{"type": "approve"}]})
-    elif decision == "reject":
-        # 拒绝操作
-        reason = input("请输入拒绝原因: ").strip()
-        if not reason:
-            reason = "用户拒绝了该操作"
-        resume_cmd = Command(
-            resume={"decisions": [{"type": "reject", "message": f"用户拒绝了该操作，原因：{reason}"}]}
-        )
-    elif decision == "respond":
-        # 直接回复确认信息
-        confirm = input("请输入确认信息: ").strip()
-        resume_cmd = Command(
-            resume={"decisions": [{"type": "respond", "message": f"客户说：{confirm}"}]}
-        )
-    else:
-        print("未知决策类型，无法处理。")
-
-    # 5. 执行恢复执行的命令
+    # respond：直接用人工回复作为结果，不执行工具
+    confirm = input("请输入确认信息: ").strip()
+    resume_cmd = Command(resume={"decisions": [
+        {"type": "respond", "message": f"客户说：{confirm}"}
+    ]})
     result = agent.invoke(resume_cmd, config=config, version="v2")
-    print("恢复执行后最终 result:", result)
 
-print(f"[Agent回复]: {result.value['messages'][-1].content}")
+print(result.value["messages"][-1].content)
 ```
 
 以上代码运行后，Agent会与用户进行一次/多次信息确认，这个过程调用ask\_customer工具，代码中调用该工具时进行人工介入，要求用户只能“respond”进行信息确认，从而达到人工直接回复模型信息的效果。由于可能存在多次信息确认所以代码中使用“while result.interrupts”。
 
-![image.png](https://fynotefile.oss-cn-zhangjiakou.aliyuncs.com/fynote/fyfile/20/1780673093089/66a3f28864b2416ea880235500c3ebc3.jpg)
+![image.png](/langchain/images/ch6-hitl-08.jpg)
 
 注意：
 
@@ -842,22 +598,17 @@ print(f"[Agent回复]: {result.value['messages'][-1].content}")
 
 在Agent中如果对**多个工具设置了中断**，且某些情况如果多个设置中断的工具被同时调用且被中断时，可以看到输出的中断信息如下：
 
-![image.png](https://fynotefile.oss-cn-zhangjiakou.aliyuncs.com/fynote/fyfile/20/1780673093089/0c878ae5bdf5431686b2c429e239570b.jpg)
+![image.png](/langchain/images/ch6-hitl-09.jpg)
 
 响应中断时Command(resume=...) 形式如下：
 
-![image.png](https://fynotefile.oss-cn-zhangjiakou.aliyuncs.com/fynote/fyfile/20/1780673093089/82aef4746001408fbd783d4f474a59ea.jpg)
+![image.png](/langchain/images/ch6-hitl-10.jpg)
 
 即：每个工具中断都需要一个独立的决策，且决策的顺序必须与中断请求中的操作顺序一致。
 
 如下案例中模拟用户报告订单服务故障，Agent调用多个工具进行重启订单服务、发送通知到运维群、更新重试配置操作。该案例中Agent在一次响应中调用多个工具，全部触发 HITL 中断，人工逐个审批后，通过一一对应的决策列表恢复执行。
 
 ```python
-"""
-案例：多工具同时中断 —— 批量操作审批
-
-"""
-
 from langchain.agents import create_agent
 from langchain.agents.middleware import HumanInTheLoopMiddleware
 from langchain.tools import tool
@@ -866,177 +617,76 @@ from langgraph.types import Command
 
 from init_llm import deepseek_llm
 
-# =====================================================================
-# 1. 定义工具
-# =====================================================================
+# 1. 定义工具：query_service_status / restart_service / send_notification / update_config（均为模拟返回）
 
-@tool
-def restart_service(service_name: str, environment: str) -> str:
-    """重启指定的微服务"""
-    return f"服务[{service_name}]（{environment}环境）已成功重启，耗时 3.2 秒"
-
-@tool
-def send_notification(channel: str, title: str, content: str) -> str:
-    """向指定渠道发送通知消息"""
-    return (f"已通过[{channel}]发送通知：\n   标题：{title}\n   内容：{content}")
-
-@tool
-def update_config(config_key: str, config_value: str) -> str:
-    """更新系统配置项"""
-    return f"配置项[{config_key}]已更新为[{config_value}]"
-
-@tool
-def query_service_status(service_name: str) -> str:
-    """查询服务当前运行状态"""
-    return f"服务[{service_name}]当前状态：CPU 92%, 内存 78%, 错误率 15%"
-
-# =====================================================================
-# 2. 创建 Agent：三个工具都需要审批
-# =====================================================================
-
+# 2. 创建 Agent：三个敏感工具都需要审批，查询工具直接放行
 agent = create_agent(
     model=deepseek_llm,
-    tools=[
-        query_service_status,
-        restart_service,
-        send_notification,
-        update_config,
-    ],
+    tools=[query_service_status, restart_service, send_notification, update_config],
     middleware=[
         HumanInTheLoopMiddleware(
             interrupt_on={
-                # 以下三个工具全部需要人工介入
                 "restart_service": {
                     "allowed_decisions": ["approve", "reject"],
                     "description": "敏感操作：重启生产服务，请确认是否继续执行？",
                 },
-                "send_notification": {
-                    "allowed_decisions": ["approve", "reject"],
-                    "description": "敏感操作：向外发送通知，请确认是否继续执行？",
-                },
-                "update_config": {
-                    "allowed_decisions": ["approve", "reject"],
-                    "description": "敏感操作：修改系统配置，请确认是否继续执行？",
-                },
-                # 查询操作：无需审批，直接放行
-                "query_service_status": False,
+                "send_notification": {"allowed_decisions": ["approve", "reject"], "description": "..."},
+                "update_config": {"allowed_decisions": ["approve", "reject"], "description": "..."},
+                "query_service_status": False,   # 查询无需审批
             },
             description_prefix="需要人工介入，确认是否继续",
         ),
     ],
     checkpointer=InMemorySaver(),
-    system_prompt=(
-        "你是运维工程师的 AI 助手。处理故障时，你可以同时执行多个操作来提高效率。"
-    ),
+    system_prompt="你是运维工程师的 AI 助手，可以同时执行多个操作来提高效率。",
 )
 
-# =====================================================================
-# 3. 运行：触发多工具同时中断
-# =====================================================================
-
+# 3. 运行：模型一次发出 3 个工具调用 → 触发多工具同时中断
 config = {"configurable": {"thread_id": "session_01"}}
-
-print("=" * 70)
-print("【用户请求】处理订单服务故障，要求同时执行三个操作")
-print("=" * 70)
-
 result = agent.invoke(
-    {"messages": [{
-        "role": "user",
-        "content": (
-            "订单服务（order-service）在 production 环境出现大量超时错误，"
-            "请立即执行以下三个操作：\n"
-            "1）重启[production 环境]环境的[订单服务]；\n"
-            "2）给[运维告警群]发送通知，标题[订单服务紧急重启]，内容[因超时率过高，正在重启订单服务]；\n"
-            "3）把配置项[order.max_retry]改成 5。\n"
-            "这三个操作现在一起执行，不要逐个处理。"
-        ),
-    }]},
+    {"messages": [{"role": "user", "content": "重启 order-service、发告警通知、把 order.max_retry 改成 5，三个操作一起执行"}]},
     config=config,
     version="v2",
 )
 
-# 中断信息 处理：展示中断信息，等待人工审批
 if result.interrupts:
-    print("触发中断，result:", result)
     interrupt_data = result.interrupts[0].value
     action_requests = interrupt_data["action_requests"]
     review_configs = interrupt_data["review_configs"]
+    # 中断信息：所有待审批操作都在 action_requests 中
+    for req in action_requests:
+        print(req["name"], req["args"], req["description"])
 
-    print(f"\nAgent 已暂停！本次中断包含 {len(action_requests)} 个待审批操作：\n")
-    for i, req in enumerate(action_requests):
-        print(f" ==== 操作 [{i}] ====")
-        print(f" 工具名称: {req['name']}")
-        print(f" 参数:     {req['args']}")
-        print(f" 允许决策: {review_configs[i]['allowed_decisions']}")
-        print(f" 描述:     {req['description']}")
-        print(f" =====================")
-    print(f"\n注意：需要按操作顺序 [0]→[1]→[2] 提供{len(action_requests)}个决策")
-
-    # =====================================================================
-    # 4. 人工逐个确认 —— 决策顺序必须与 action_requests 一致
-    # =====================================================================
-
-    print("\n" + "=" * 70)
-    print("【人工确认】对每个操作逐一做出决策")
-    print("=" * 70)
-
+    # 4. 人工逐个确认：decisions 的顺序必须与 action_requests 一致
     decisions = []
-
     for i, req in enumerate(action_requests):
-        print(f"\n **** 正在确认操作 [{i}]：{req['name']} ****")
-        print(f"   参数: {req['args']}")
         allowed = review_configs[i]["allowed_decisions"]
-
-        while True:
-            d = input(f"   请输入决策（{'/'.join(allowed)}）: ").strip().lower()
-            if d in allowed:
-                break
-            print(f"无效决策，该操作只允许: {allowed}")
-
+        d = input(f"操作[{i}] {req['name']} 的决策 {allowed}: ").strip().lower()
         if d == "approve":
             decisions.append({"type": "approve"})
-            print(f"已批准 —— 工具将按原参数执行")
         elif d == "reject":
-            reason = input(f"请输入拒绝原因: ").strip()
-            if not reason:
-                reason = "人工拒绝了该操作"
-            decisions.append({"type": "reject", "message": reason})
-            print(f"已拒绝 —— 原因：{reason}")
+            decisions.append({"type": "reject", "message": input("拒绝原因: ") or "人工拒绝了该操作"})
 
-    # 确认决策列表
-    print(f"\n即将提交的决策列表：{decisions}")
-
-    # =====================================================================
-    # 5. 恢复执行：将决策列表传给 Command(resume=...)
-    # =====================================================================
-
-    print("\n" + "=" * 70)
-    print("【恢复 Agent 执行】")
-    print("=" * 70)
-
+    # 5. 恢复执行：一次性传入全部决策
     result = agent.invoke(
         Command(resume={"decisions": decisions}),
         config=config,
         version="v2",
     )
-    print(f"\n最终结果：\n{result.value['messages'][-1].content}")
-
-else:
-    print(f"\n[Agent 回复]: {result.value['messages'][-1].content}")
+    print(result.value["messages"][-1].content)
 ```
 
 该案例运行后同时触发三个工具中断：
 
-![image.png](https://fynotefile.oss-cn-zhangjiakou.aliyuncs.com/fynote/fyfile/20/1780673093089/f45a8849713f46a291c2d4dbc579c51b.jpg)
+![image.png](/langchain/images/ch6-hitl-11.jpg)
 
 人工分别进行确认后，统一组织中断响应的Command对象如下：
 
-![image.png](https://fynotefile.oss-cn-zhangjiakou.aliyuncs.com/fynote/fyfile/20/1780673093089/baa7bf70f1a74e59a1c1541fbba17dee.jpg)
+![image.png](/langchain/images/ch6-hitl-12.jpg)
 
 最终调用结果：
 
-![image.png](https://fynotefile.oss-cn-zhangjiakou.aliyuncs.com/fynote/fyfile/20/1780673093089/a7ad755b85024dd893afd46ca2dd89d3.jpg)
+![image.png](/langchain/images/ch6-hitl-13.jpg)
 
 ### **6.4.3. 综合案例-文件管理助手**
 
@@ -1062,10 +712,6 @@ else:
 完整代码如下：
 
 ```python
-"""
-HITL 综合案例：文件管理助手 —— 四种决策类型全覆盖
-"""
-
 from langchain.agents import create_agent
 from langchain.agents.middleware import HumanInTheLoopMiddleware
 from langchain.tools import tool
@@ -1074,301 +720,92 @@ from langgraph.types import Command
 
 from init_llm import deepseek_llm
 
-# =============================================================================
-# 1. 模拟文件系统（用字典代替真实磁盘）
-# =============================================================================
-
+# 1. 模拟文件系统
 VIRTUAL_FS = {
-    "readme.txt": "欢迎使用文件管理系统 v1.0\n作者：张三",
+    "readme.txt": "欢迎使用文件管理系统 v1.0",
     "config.json": '{"debug": true, "max_connections": 100}',
     "data.csv": "name,age,city\n张三,18,北京\n李四,19,上海",
 }
 
-def _show_file_list() -> str:
-    """返回当前文件列表"""
-    if not VIRTUAL_FS:
-        return "    文件（空目录）"
-    lines = []
-    for name, content in VIRTUAL_FS.items():
-        lines.append(f"    文件：{name}（{len(content)} 字符）")
-    return "\n".join(lines)
-
-# =============================================================================
-# 2. 定义四个工具
-# =============================================================================
-@tool
-def list_files() -> str:
-    """列出当前目录中的所有文件"""
-    return _show_file_list()
-
-@tool
-def read_file(file_path: str) -> str:
-    """
-    读取指定文件的内容
-    Args:
-        file_path: 文件路径，如 "readme.txt"
-    Returns:
-        文件内容
-    """
-    print(f"读取文件: {file_path}")
-    content = VIRTUAL_FS.get(file_path)
-    if content is None:
-        return f"[错误] 文件{file_path}不存在。当前目录中的文件：{_show_file_list()}"
-    return f"文件{file_path}的内容：\n{content}"
-
+# 2. 工具：四个文件工具 + 占位工具 ask_user
 @tool
 def write_file(file_path: str, content: str) -> str:
-    """
-    创建新文件或覆盖写入已有文件
-    Args:
-        file_path: 文件路径，如 "notes.txt"
-        content: 要写入的文件内容
-    Returns:
-        操作结果
-    """
+    """创建新文件或覆盖写入已有文件"""
     is_new = file_path not in VIRTUAL_FS
     VIRTUAL_FS[file_path] = content
-    action = "创建" if is_new else "更新"
-    return f"文件{file_path}已{action}（写入 {len(content)} 字符）"
+    return f"文件{file_path}已{'创建' if is_new else '更新'}"
 
 @tool
 def delete_file(file_path: str) -> str:
-    """
-    永久删除指定文件
-    Args:
-        file_path: 文件路径，如 "data.csv"
-    Returns:
-        操作结果
-    """
+    """永久删除指定文件"""
     if file_path not in VIRTUAL_FS:
-        return f"[错误] 文件{file_path}不存在，无法删除。\n当前目录中的文件：{_show_file_list()}"
-    removed_content = VIRTUAL_FS.pop(file_path) # pop 作用：删除指定键及对应值，返回值为该键对应的值
-    return f"文件{file_path}已永久删除（原文件 {len(removed_content)} 字符）"
+        return f"[错误] 文件{file_path}不存在"
+    VIRTUAL_FS.pop(file_path)
+    return f"文件{file_path}已永久删除"
 
 @tool
 def ask_user(question: str) -> str:
-    """
-    向用户确认信息或征求意见。当你需要确认某个操作、或需要用户做出选择时调用。
-    这是一个占位工具：它的"返回值"就是人工在介入环节通过 respond 决策给出的回复，
-    工具本身的函数体不会被执行。
-    Args:
-        question: 需要用户确认的问题
-    Returns:
-        人工在介入环节通过 respond 决策给出的回复
-    """
-    # 注意：这个函数体不应该被执行。如果被执行了，说明 HITL 配置有误
-    # ask_user 只应该允许 respond 决策，不应被 approve。
-    raise RuntimeError(
-        "ask_user 是占位工具，不应该被直接执行！"
-        "请检查 interrupt_on 配置：ask_user 应仅允许 ['respond']。"
-    )
+    """向用户确认信息（占位工具，返回值来自人工 respond）"""
+    raise RuntimeError("ask_user 是占位工具，应仅允许 ['respond']")
+# list_files / read_file 只读工具同理，略
 
-# =============================================================================
-# 3. 创建 Agent，配置四种工具的不同 HITL 策略
-# =============================================================================
-
+# 3. 创建 Agent：四种工具对应四种 HITL 策略
 agent = create_agent(
     model=deepseek_llm,
     tools=[list_files, read_file, write_file, delete_file, ask_user],
     middleware=[
         HumanInTheLoopMiddleware(
             interrupt_on={
-                # 读取文件：只读操作，直接放行
-                "read_file": False,
-
-                # 写入文件：允许批准/修改参数/拒绝
-                # 人工介入时如果觉得内容不合适，可以 edit 修改；也可以直接 reject
-                "write_file": {
-                    "allowed_decisions": ["approve", "edit", "reject"],
-                    "description": "文件写入操作：可修改文件名或内容后再执行",
-                },
-
-                # 删除文件：只允许批准/拒绝（不允许修改参数）
-                # 防止人工介入时误操作，把"删 A"改成"删 B"
-                "delete_file": {
-                    "allowed_decisions": ["approve", "reject"],
-                    "description": "文件删除操作：请确认是否永久删除此文件",
-                },
-
-                # 询问用户：只允许人工直接回复
-                # 这是一个占位工具，人工通过 respond 直接给答案
-                "ask_user": {
-                    "allowed_decisions": ["respond"],
-                    "description": "向用户确认信息：请直接输入你的回复内容",
-                },
+                "read_file": False,                                       # 只读，直接放行
+                "write_file": {"allowed_decisions": ["approve", "edit", "reject"],
+                               "description": "文件写入：可修改文件名或内容后再执行"},
+                "delete_file": {"allowed_decisions": ["approve", "reject"],
+                                "description": "文件删除：请确认是否永久删除"},
+                "ask_user": {"allowed_decisions": ["respond"],
+                             "description": "向用户确认信息：请直接输入回复内容"},
             },
             description_prefix="需要人工介入",
         ),
     ],
     checkpointer=InMemorySaver(),
-    system_prompt=(
-        "你是智能文件管理助手，帮助用户管理文件系统。你具备如下功能：\n"
-        "1. 调用工具进行文件读写、删除操作。\n"
-        "2. 当有问题需要用户确认时，请调用ask_user工具向用户确认。\n"
-    ),
+    system_prompt="你是智能文件管理助手，需要用户确认时调用 ask_user。",
 )
 
-# =============================================================================
-# 4. 中断处理函数 —— 核心：对所有决策类型的统一处理
-# =============================================================================
-
+# 4. 统一中断处理：按 action_requests 顺序收集 decisions，再 Command(resume=...)
 def handle_interrupts(result, agent, config):
-    """
-    处理一轮或多轮中断，直到 Agent 不再触发中断为止。
-
-    返回值：最终的 GraphOutput（此时 result.interrupts 为空）
-    """
     while result.interrupts:
-        interrupt_data = result.interrupts[0].value
-        action_requests = interrupt_data["action_requests"]
-        review_configs = interrupt_data["review_configs"]
-
-        # 展示所有待人工介入操作
-        print(f"\n{'─' * 60}")
-        print(f" Agent中断 —— {len(action_requests)} 个操作需要人工介入")
-        print(f"{'─' * 60}")
-
-        for i, req in enumerate(action_requests):
-            cfg = review_configs[i]
-            print(f"\n  [{i}] 工具名称 : {req['name']}")
-            print(f"      参数    : {req['args']}")
-            print(f"      允许决策 : {cfg['allowed_decisions']}")
-
-        # 逐个收集决策（决策顺序 == action_requests 顺序）
+        data = result.interrupts[0].value
+        action_requests, review_configs = data["action_requests"], data["review_configs"]
         decisions = []
-
-        print(f"\n{'·' * 40}")
-        print("请按顺序对以上操作做出决策：")
-        print(f"{'·' * 40}")
-
         for i, req in enumerate(action_requests):
             allowed = review_configs[i]["allowed_decisions"]
-
-            print(f"\n 操作 [{i}] {req['name']}")
-            # 展示当前参数供人工介入参考
-            if req.get("args"):
-                for k, v in req["args"].items():
-                    print(f"     参数: {k} = {v}")
-
-            # 可用的决策类型及说明
-            hint_map = {
-                "approve": "批准，按原参数执行工具",
-                "edit":    "修改参数后执行工具",
-                "reject":  "拒绝执行，附带反馈说明",
-                "respond": "跳过工具执行，直接返回人工回复",
-            }
-            print("     可选操作：")
-            for a in allowed:
-                print(f"       > {a} — {hint_map.get(a)}")
-
-            # 等待有效输入
-            while True:
-                decision = input(f"      >>> 输入操作 ({'/'.join(allowed)}): ").strip().lower()
-                if decision in allowed:
-                    break
-                print(f"      无效输入，该操作只允许: {allowed}")
-
-            # 根据决策类型构建决策对象
+            print(f"[{i}] {req['name']} {req['args']} 允许: {allowed}")
+            decision = input(f"输入操作 ({'/'.join(allowed)}): ").strip().lower()
             if decision == "approve":
                 decisions.append({"type": "approve"})
-                print(f"      已批准 —— 工具将按原参数执行")
-
             elif decision == "edit":
-                print(f"      请输入修改后的参数（直接回车保留原值）：")
-                new_args = {}
-                for k, v in req["args"].items():
-                    new_val = input(f"         {k} [原值: {str(v)}]: ").strip()
-                    if new_val == "":
-                        new_args[k] = v  # 保留原值
-                    else:
-                        # 直接使用用户输入的字符串
-                        new_args[k] = new_val
-                decisions.append({
-                    "type": "edit",
-                    "edited_action": {"name": req["name"], "args": new_args},
-                })
-                print(f"      已修改参数: {new_args}")
-
+                new_args = {k: (input(f"{k} [原值 {v}]: ").strip() or v) for k, v in req["args"].items()}
+                decisions.append({"type": "edit",
+                                  "edited_action": {"name": req["name"], "args": new_args}})
             elif decision == "reject":
-                reason = input(f"      请输入拒绝原因: ").strip()
-                if not reason:
-                    reason = "操作被人工拒绝"
-                decisions.append({"type": "reject", "message": reason})
-                print(f"      已拒绝:{reason}")
-
+                decisions.append({"type": "reject", "message": input("拒绝原因: ") or "操作被人工拒绝"})
             elif decision == "respond":
-                reply = input(f"      请输入回复内容: ").strip()
-                if not reply:
-                    reply = "已确认，没有补充信息。"
-                decisions.append({"type": "respond", "message": reply})
-                print(f"      已回复:{reply}")
-
-        # 提交决策，恢复执行
-        print(f"\n{'─' * 60}")
-        print(f"提交决策列表:{decisions}")
-        print(f"{'─' * 60}")
-
-        result = agent.invoke(
-            Command(resume={"decisions": decisions}),
-            config=config,
-            version="v2",
-        )
-
+                decisions.append({"type": "respond", "message": input("回复内容: ")})
+        result = agent.invoke(Command(resume={"decisions": decisions}), config=config, version="v2")
     return result
 
-# =============================================================================
 # 5. 主交互循环
-# =============================================================================
-
-def main():
-    print("=" * 60)
-    print("智能文件管理助手 —— 综合使用 HITL 四种决策类型")
-    print("=" * 60)
-    print("命令说明：")
-    print("  1.可以自然语言对话模拟读写文件、删除文件")
-    print("  2.输入 ls/list/dir 查看当前文件列表")
-    print("  3.输入 exit/quit/q 退出")
-    print("-----------------")
-
-    config = {"configurable": {"thread_id": "session_01"}}
-
-    while True:
-        # 获取用户输入
-        user_input = input("\n你: ").strip()
-
-        if not user_input:
-            continue
-
-        lower_input = user_input.lower()
-
-        # 退出
-        if lower_input in ("exit", "quit", "q"):
-            print("  再见！")
-            break
-
-        # 文件列表
-        if lower_input in ("ls", "list", "dir"):
-            print(f"  当前文件：\n{_show_file_list()}")
-            continue
-
-        # 调用 Agent
-        print("Agent 思考中…")
-
-        result = agent.invoke(
-            {"messages": [{"role": "user", "content": user_input}]},
-            config=config,
-            version="v2",
-        )
-
-        # 处理中断（可能多轮）
-        result = handle_interrupts(result, agent, config)
-
-        # 输出最终回复
-        final_msg = result.value["messages"][-1]
-        print(f"\nAgent回复: {final_msg.content}")
-
-if __name__ == "__main__":
-    main()
+config = {"configurable": {"thread_id": "session_01"}}
+while True:
+    user_input = input("\n你: ").strip()
+    if user_input.lower() in ("exit", "quit", "q"):
+        break
+    result = agent.invoke(
+        {"messages": [{"role": "user", "content": user_input}]},
+        config=config, version="v2",
+    )
+    result = handle_interrupts(result, agent, config)
+    print(result.value["messages"][-1].content)
 ```
 
 以上代码运行后，输入，可以验证HITL：
@@ -1383,17 +820,17 @@ ls
 把readme.txt 备份为readme_backup.txt ,同时删除config.json文件
 ```
 
-![image.png](https://fynotefile.oss-cn-zhangjiakou.aliyuncs.com/fynote/fyfile/20/1780673093089/48f264708cf04d108b1046ac9bae0cd5.jpg)
+![image.png](/langchain/images/ch6-hitl-14.jpg)
 
-![image.png](https://fynotefile.oss-cn-zhangjiakou.aliyuncs.com/fynote/fyfile/20/1780673093089/d1942eb6e8194dba992b2d73a886ad89.jpg)
+![image.png](/langchain/images/ch6-hitl-15.jpg)
 
-![image.png](https://fynotefile.oss-cn-zhangjiakou.aliyuncs.com/fynote/fyfile/20/1780673093089/bd5c239c0b6b4cbab92b5c4bec060f40.jpg)
+![image.png](/langchain/images/ch6-hitl-16.jpg)
 
-![image.png](https://fynotefile.oss-cn-zhangjiakou.aliyuncs.com/fynote/fyfile/20/1780673093089/3cfe0a251fd6476ab2ecb16cb74f8e49.jpg)
+![image.png](/langchain/images/ch6-hitl-17.jpg)
 
-![image.png](https://fynotefile.oss-cn-zhangjiakou.aliyuncs.com/fynote/fyfile/20/1780673093089/6dcc7d1f1ff74c71840dd26aeff91550.jpg)
+![image.png](/langchain/images/ch6-hitl-18.jpg)
 
-![image.png](https://fynotefile.oss-cn-zhangjiakou.aliyuncs.com/fynote/fyfile/20/1780673093089/73cb84b059f04050994a8e0b279a6f1e.jpg)
+![image.png](/langchain/images/ch6-hitl-19.jpg)
 
 ## 6.5. **流式处理中的人机协同**
 
@@ -1404,10 +841,6 @@ HITL 可以与流式处理（streaming）结合，实时获取 Agent 的执行�
 代码如下：
 
 ```python
-"""
-案例：流式处理与 HITL 结合
-"""
-
 from langchain.agents import create_agent
 from langchain.agents.middleware import HumanInTheLoopMiddleware
 from langchain.tools import tool
@@ -1416,24 +849,7 @@ from langgraph.types import Command
 
 from init_llm import deepseek_llm
 
-# ===== 1. 定义工具 =====
-
-@tool
-def send_broadcast(message: str) -> str:
-    """发送全员广播通知"""
-    return f"已发送：{message} 广播"
-
-@tool
-def send_email(content: str) -> str:
-    """发送邮件"""
-    return f"邮件已发送，内容：{content}"
-
-@tool
-def get_weather(city: str) -> str:
-    """查询天气"""
-    return f"{city} 今天晴，22~28°C"
-
-# ===== 2. 创建智能体 =====
+# 1. 工具：send_broadcast / send_email 需审批，get_weather 不需要
 agent = create_agent(
     model=deepseek_llm,
     tools=[get_weather, send_broadcast, send_email],
@@ -1451,121 +867,56 @@ agent = create_agent(
     system_prompt="你是一个助手，可以查询天气、发送全员广播通知和发送邮件。",
 )
 
-# ===== 3. 流式运行 =====
+# 2. 流式运行：外层 = 对话轮次，内层 = 同一轮内的 中断→恢复 循环
 config = {"configurable": {"thread_id": "session_01"}}
-
-#3.1 外层循环：对话轮次（用户说一句，Agent 处理完）
 while True:
-    try:
-        user_input = input("\n[你]: ").strip()
+    user_input = input("\n[你]: ").strip()
+    if user_input.lower() in ("quit", "exit", "q"):
+        break
 
-        if user_input.lower() in ("quit", "exit", "退出", "q"):
-            print("已退出，再见！")
-            break
+    # 首次是普通消息，中断后会被替换为 Command(resume=...)
+    next_input = {"messages": [{"role": "user", "content": user_input}]}
 
-        if not user_input:
-            continue
+    while True:
+        interrupted = False
+        for chunk in agent.stream(
+            next_input,
+            config=config,
+            stream_mode=["updates", "messages"],   # updates: 节点更新/中断；messages: token 流
+            version="v2",
+        ):
+            if chunk["type"] == "messages":
+                token_chunk, metadata = chunk["data"]   # (token_chunk, metadata) 元组
+                if token_chunk.content:
+                    print(token_chunk.content, end="", flush=True)
+            elif chunk["type"] == "updates":
+                update_data = chunk["data"]
+                # 有中断时 data 中会出现 "__interrupt__"
+                if "__interrupt__" in update_data:
+                    interrupted = True
+                    interrupt_raw = update_data["__interrupt__"]
+                    action_requests = interrupt_raw[0].value["action_requests"]
+                    review_configs = interrupt_raw[0].value["review_configs"]
 
-        # 本轮对话的输入：首次是普通消息，中断后会被替换为 Command(resume=...)
-        next_input = {"messages": [{"role": "user", "content": user_input}]}
+                    # 按 action_requests 顺序逐个收集决策
+                    decisions = []
+                    for i, req in enumerate(action_requests):
+                        allowed = review_configs[i]["allowed_decisions"]
+                        print(f"[{i}] {req['name']} {req['args']} 允许: {allowed}")
+                        decision = input(f"决策 ({'/'.join(allowed)}): ").strip().lower()
+                        if decision == "approve":
+                            decisions.append({"type": "approve"})
+                        elif decision == "reject":
+                            decisions.append({"type": "reject",
+                                              "message": input("拒绝原因: ") or "操作被人工拒绝"})
 
-        #3.2 内层循环：同一轮对话中可能发生多轮中断/恢复
-        while True:
-            print("[Agent 回复]: ", end="", flush=True)
+                    # 恢复命令作为下一轮 stream 的输入，跳出 for 回到内层 while
+                    next_input = Command(resume={"decisions": decisions})
+                    break
 
-            interrupted = False  # 本轮 stream 是否因中断而跳出
-
-            for chunk in agent.stream(
-                next_input,
-                config=config,
-                stream_mode=["updates", "messages"],
-                version="v2",
-            ):
-                # print("chunk:", chunk)
-                # 3.3 处理非中断消息流
-                if chunk["type"] == "messages":
-                    token_data = chunk["data"]
-                    # token_data 是 (token_chunk, metadata) 元组
-                    token_chunk = token_data[0]
-                    if token_chunk.content:
-                        # end="" 避免打印时自动换行，flush=True 及时刷新输出
-                        print(token_chunk.content, end="", flush=True)
-                # 3.4 处理中断消息流
-                elif chunk["type"] == "updates":
-                    update_data = chunk["data"]
-				    '''
-				    data 的格式参数
-				    "data": {
-				        "model": {"messages": [AIMessage(content="我来删除",
-					        tool_calls=[{"name": "delete_file", ...}])]},
-				        "__interrupt__": (Interrupt(value={...}),),
-					},
-					'''
-
-
-
-
-
-                    # 检查是否有中断信号触发
-                    if "__interrupt__" in update_data:
-                        interrupted = True
-
-                        print("=" * 60)
-                        print("Agent中断已触发！Agent 等待人工确认…")
-                        print("=" * 60)
-
-                        # 提取中断详情
-                        interrupt_raw = update_data["__interrupt__"]
-                        action_requests = interrupt_raw[0].value["action_requests"]
-                        review_configs = interrupt_raw[0].value["review_configs"]
-
-                        print(f"\n  本次中断包含 {len(action_requests)} 个待审批操作：")
-                        for i, req in enumerate(action_requests):
-                            cfg = review_configs[i]
-                            print(f"    [{i}] {req['name']}  |  参数: {req['args']}  |  允许: {cfg['allowed_decisions']}")
-
-                        # 按顺序逐个收集决策（多工具同时中断时，顺序必须一致）
-                        decisions = []
-                        for i, req in enumerate(action_requests):
-                            cfg = review_configs[i]
-                            allowed = cfg["allowed_decisions"]
-
-                            print(f"\n  ── 操作 [{i}] ：工具：{req['name']} ──")
-
-                            while True:
-                                decision = input(f"      >>> 请输入决策 ({'/'.join(allowed)}): ").strip().lower()
-                                if decision in allowed:
-                                    break
-                                print(f"      只允许: {allowed}")
-
-                            if decision == "approve":
-                                decisions.append({"type": "approve"})
-                                print(f"      已批准：按原参数执行")
-                            elif decision == "reject":
-                                reason = input(f"      拒绝原因: ").strip() or "操作被人工拒绝"
-                                decisions.append({"type": "reject", "message": reason})
-                                print(f"      已拒绝：{reason}")
-
-                        print(f"\n  提交决策: {decisions}")
-
-                        # 构造恢复命令，替换下一轮 stream 的输入
-                        next_input = Command(resume={"decisions": decisions})
-
-                        # 跳出 for 循环，回到内层 while 顶部，用 Command(resume=...) 重新 stream
-                        break
-
-            # ── 判断去向 ──
-            if not interrupted:
-                # for 循环正常结束 → 本轮对话完成，跳出内层 while，回到外层等下一句
-                print()  # 末尾换行
-                break
-            else:
-                # for 循环被 break（有中断）→ 内层 while 回到顶部，用 next_input 恢复执行
-                # 打印一个空行作为中断→恢复执行分割标志
-                print("\nAgent正在恢复执行…\n")
-
-    except Exception as e:
-        print(f"\n调用过程中出现错误：{e}")
+        if not interrupted:
+            break   # 正常结束本轮对话
+        # interrupted=True：回到内层 while 顶部继续 stream 恢复执行
 ```
 
 运行代码后输入如下：
@@ -1577,11 +928,11 @@ while True:
 给我发送通知：全员不放假，同时发送邮件，内容为：带伞
 ```
 
-![image.png](https://fynotefile.oss-cn-zhangjiakou.aliyuncs.com/fynote/fyfile/20/1780673093089/35b268aa8ba54fcf84df5ac000de045c.jpg)
+![image.png](/langchain/images/ch6-hitl-20.jpg)
 
-![image.png](https://fynotefile.oss-cn-zhangjiakou.aliyuncs.com/fynote/fyfile/20/1780673093089/2085d4bd7a724f7a976fc2788113e983.jpg)
+![image.png](/langchain/images/ch6-hitl-21.jpg)
 
-![image.png](https://fynotefile.oss-cn-zhangjiakou.aliyuncs.com/fynote/fyfile/20/1780673093089/157fd4017d014a79a0bf2bc950dd3f7f.jpg)
+![image.png](/langchain/images/ch6-hitl-22.jpg)
 
 以上代码需要注意：
 
@@ -1654,11 +1005,6 @@ decision = review_result["decisions"][0]
 如下代码中对“process\_refund”工具在after\_model中自定义HITL，当退款金额大于500时触发人工介入确认，否则直接执行工具。
 
 ```python
-"""
-案例：自定义 HITL 逻辑 —— 按金额阈值动态人工介入
-功能：退款金额 > 500 才触发人工介入确认；≤ 500 自动放行。
-"""
-
 from langchain.agents import create_agent
 from langchain.agents.middleware import after_model, AgentState
 from langchain.tools import tool
@@ -1669,87 +1015,47 @@ from langgraph.runtime import Runtime
 
 from init_llm import deepseek_llm
 
-# ===== 1. 模拟订单数据库 =====
-
 ORDERS = {
     "ORD001": {"user": "张三", "amount": 200,   "status": "已付款"},
     "ORD002": {"user": "李四", "amount": 3000,  "status": "已付款"},
     "ORD003": {"user": "王五", "amount": 15000, "status": "已发货"},
 }
 
-# ===== 2. 定义工具 =====
-
 @tool
 def query_order(order_id: str) -> str:
-    """
-    查询订单信息
-    Args：
-      order_id: 订单编号，如 ORD002
-    Returns：
-      订单信息
-    """
+    """查询订单信息"""
     order = ORDERS.get(order_id)
-    if not order:
-        return f"订单 {order_id} 不存在"
-    return (f"订单 {order_id}：用户 {order['user']}，"
-            f"金额 ¥{order['amount']}，状态 {order['status']}")
+    return f"订单 {order_id}：用户 {order['user']}，金额 ¥{order['amount']}，状态 {order['status']}" if order else "不存在"
 
 @tool
 def process_refund(order_id: str) -> str:
-    """
-    执行退款操作
-    Args：
-      order_id: 订单编号，如 ORD002
-    Returns：
-      退款成功消息
-    """
+    """执行退款操作"""
     order = ORDERS.get(order_id)
-    if not order:
-        return f"订单 {order_id} 不存在，无法退款"
-    return (f"订单 {order_id}（{order['user']}）已退款，退款金额{order['amount']}")
+    return f"订单 {order_id} 已退款 ¥{order['amount']}" if order else "不存在"
 
-# ===== 3. 自定义 HITL 中间件：按金额阈值动态人工介入审批 =====
-# 使用 @after_model 中间件，在 LLM 生成工具调用之后、工具实际执行之前运行，
-# 检查模型是否调用了 process_refund 工具，若退款金额 > 500 则触发人工审批。
-
+# 自定义 HITL 中间件：@after_model 在"模型生成工具调用之后、工具执行之前"运行
 @after_model
 def human_in_the_loop(state: AgentState, runtime: Runtime) -> dict | None:
-    """
-    人工介入审批中间件。
-
-    逻辑：
-      - 检查模型是否调用了 process_refund
-      - 若退款金额 ≤ 500，则返回 None，自动放行
-      - 若退款金额 > 500，则调用 interrupt() 暂停，等待人工介入确认
-        · approve：返回 None，工具正常执行
-        · reject：返回含拒绝消息的 ToolMessage，工具不执行
-    """
-    # print("state:", state)
     last_message = state["messages"][-1] if state.get("messages") else None
     if not last_message or not hasattr(last_message, "tool_calls"):
-        return None  # 没有工具调用，放行
+        return None
 
     for tool_call in last_message.tool_calls:
         if tool_call["name"] != "process_refund":
-            continue  # 只关心退款操作
-
+            continue
         order_id = tool_call.get("args", {}).get("order_id", "")
         order = ORDERS.get(order_id)
 
-        # 如果订单金额 ≤ 500，则自动放行
+        # 金额 ≤ 500：自动放行
         if order["amount"] <= 500:
-            print(f"\n[自定义HITL] 订单 {order_id} 金额 {order['amount']} ≤ 500，自动放行")
             return None
 
-        # 如果订单金额 > 500，则触发中断，等待人工介入确认
-        print(f"\n[自定义HITL] 订单 {order_id} 金额 {order['amount']} > 500，触发人工审批！")
-
-        # interrupt() 是 LangGraph 原语，在这里调用会暂停整个图的执行
+        # 金额 > 500：调用 interrupt() 暂停整个图，等待人工审批
         review_result = interrupt({
             "action_requests": [{
                 "name": tool_call["name"],
                 "args": tool_call["args"],
-                "description": (f"退款审批：订单 {order_id}，用户 {order['user']}，订单金额 {order['amount']}"),
+                "description": f"退款审批：订单 {order_id}，金额 {order['amount']}",
             }],
             "review_configs": [{
                 "action_name": tool_call["name"],
@@ -1757,146 +1063,50 @@ def human_in_the_loop(state: AgentState, runtime: Runtime) -> dict | None:
             }],
         })
 
-        # 处理审批结果，根据用户输入的决策来继续执行退款或拒绝退款
-        # 当用户输入 approve/reject时，review_result中会包含一个决策对象
-        print("review_result:", review_result)
         decision = review_result["decisions"][0]
-
         if decision["type"] == "approve":
-            print(f"   >>> 审批通过，继续执行退款")
-            return None  # 放行，工具正常执行
-
+            return None   # 放行，工具正常执行
         elif decision["type"] == "reject":
-            reason = decision.get("message", "退款申请被拒绝")
-            print(f"   >>> 已拒绝：{reason}")
-            # 不放行，返回一条合成 ToolMessage，
-            # 模型会看到"工具被拒绝了"，不会继续执行退款
-            return {
-                "messages": [ToolMessage(
-                    content=reason,
-                    tool_call_id=tool_call["id"],
-                )]
-            }
-
-    return None  # 没有需要审批的操作，放行
-
-# ===== 4. 创建智能体（传入自定义 人工介入处理 中间件）=====
+            # 不放行：返回合成的 ToolMessage，模型会看到"工具被拒绝"
+            return {"messages": [ToolMessage(
+                content=decision.get("message", "退款申请被拒绝"),
+                tool_call_id=tool_call["id"],
+            )]}
+    return None
 
 agent = create_agent(
     model=deepseek_llm,
     tools=[query_order, process_refund],
-    middleware=[human_in_the_loop],  # 自定义中间件替代 HumanInTheLoopMiddleware
+    middleware=[human_in_the_loop],   # 自定义中间件替代 HumanInTheLoopMiddleware
     checkpointer=InMemorySaver(),
-    system_prompt=(
-        "你是电商助手，可以回答用户关于订单的问题。"
-    ),
+    system_prompt="你是电商助手，可以回答用户关于订单的问题。",
 )
 
 config = {"configurable": {"thread_id": "session_01"}}
+result = agent.invoke(
+    {"messages": [{"role": "user", "content": "帮我给订单 ORD002 退款"}]},
+    config=config, version="v2",
+)
 
-# ===== 5. 对话测试 =====
-
-while True:
-    user_input = input("\n你: ").strip()
-
-    if user_input.lower() in ("exit", "quit", "q"):
-        print("再见！")
-        break
-
-    if not user_input:
-        continue
-
-    # 本次对话的输入，首次是普通消息，中断后会被替换为 Command(resume=(decisions))
-    next_input = {"messages": [{"role": "user", "content": user_input}]}
-
-    # 内层循环：处理同一轮对话中的多次中断
-    while True:
-        print("[Agent 回复]: ", end="", flush=True)
-
-        interrupted = False # 本轮 stream 是否因中断而跳出
-
-        for chunk in agent.stream(
-            next_input,
-            config=config,
-            stream_mode=["updates", "messages"],
-            version="v2",
-        ):
-	        # 处理非中断消息流
-            if chunk["type"] == "messages":
-                token_data = chunk["data"]
-                # token_data 是 (token_chunk, metadata) 元组
-                token_chunk = token_data[0]
-                if token_chunk.content:
-                    print(token_chunk.content, end="", flush=True)
-                    #     ↑ 内容                ↑ 不换行 ↑ 立即刷出
-			# 处理中断消息流
-            elif chunk["type"] == "updates":
-                update_data = chunk["data"]
-                if "__interrupt__" in update_data:
-                    interrupted = True
-
-                    print("=" * 60)
-                    print("Agent中断已触发！Agent 等待人工确认…")
-                    print("=" * 60)
-
-                    # 提取中断详情
-                    interrupt_raw = update_data["__interrupt__"]
-                    action_requests = interrupt_raw[0].value["action_requests"]
-                    review_configs = interrupt_raw[0].value["review_configs"]
-
-                    print(f"\n  本次中断包含 {len(action_requests)} 个待审批操作：")
-                    for i, req in enumerate(action_requests):
-                        cfg = review_configs[i]
-                        print(f"    [{i}] {req['name']}  |  参数: {req['args']}  |  允许: {cfg['allowed_decisions']}")
-
-                    # 按顺序逐个收集决策（多工具同时中断时，顺序必须一致）
-                    decisions = []
-                    for i, req in enumerate(action_requests):
-                        cfg = review_configs[i]
-                        allowed = cfg["allowed_decisions"]
-
-                        print(f"\n  ———— 操作 [{i}]：工具：{req['name']} ————")
-                        for k, v in req.get("arguments", {}).items():
-                            print(f"     参数：{k}: {v}")
-                        print(f"   允许: {allowed}")
-
-                        while True:
-                            decision = input(f"   >>> 请输入 ({'/'.join(allowed)}): ").strip().lower()
-                            if decision in allowed:
-                                break
-                            print(f"   只允许: {allowed}")
-
-                        if decision == "approve":
-                            decisions.append({"type": "approve"})
-                            print(f"   已批准: 按原参数执行")
-                        elif decision == "reject":
-                            reason = input(f"   拒绝原因: ").strip() or "操作被拒绝"
-                            decisions.append({"type": "reject", "message": reason})
-                            print(f"   已拒绝：{reason}")
-
-                    # 构造恢复命令，替换下一轮 stream 的输入
-                    next_input = Command(resume={"decisions": decisions})
-                    break  # 跳出 for，回到内层 while 顶部
-
-        # ── 判断去向 ──
-        if not interrupted:
-            # for 循环正常结束 → 本轮对话完成，跳出内层 while，回到外层等下一句
-            print()  # 末尾换行
-            break       # 跳出内层 while，回到外层等下一个用户输入
-        else:
-            # for 循环被 break（有中断）→ 内层 while 回到顶部，用 next_input 恢复执行
-            # 打印一个空行作为中断→恢复执行分割标志
-            print("\nAgent正在恢复执行…\n")
-            # 继续内层循环，用 Command(resume=...) 调用 agent.stream
+while result.interrupts:
+    req = result.interrupts[0].value["action_requests"][0]
+    print(req["name"], req["args"], req["description"])
+    decision = input("决策 (approve/reject): ").strip().lower()
+    if decision == "reject":
+        dec = {"type": "reject", "message": input("拒绝原因: ") or "退款申请被拒绝"}
+    else:
+        dec = {"type": "approve"}
+    result = agent.invoke(Command(resume={"decisions": [dec]}), config=config, version="v2")
+print(result.value["messages"][-1].content)
 ```
 
 以上代码运行后，进行如下对话，可以看到工具动态进行人工介入：
 
-![image.png](https://fynotefile.oss-cn-zhangjiakou.aliyuncs.com/fynote/fyfile/20/1780673093089/eb50718fa07241ceb080d4ff39a399d0.jpg)
+![image.png](/langchain/images/ch6-hitl-23.jpg)
 
-![image.png](https://fynotefile.oss-cn-zhangjiakou.aliyuncs.com/fynote/fyfile/20/1780673093089/d8aa65ee47ea467ca251cdb9457335bd.jpg)
+![image.png](/langchain/images/ch6-hitl-24.jpg)
 
-![image.png](https://fynotefile.oss-cn-zhangjiakou.aliyuncs.com/fynote/fyfile/20/1780673093089/89326f954b3949b2ac6490b5a469e6a5.jpg)
+![image.png](/langchain/images/ch6-hitl-25.jpg)
 
 以上代码注意如下几点：
 

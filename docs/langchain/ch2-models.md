@@ -1313,7 +1313,7 @@ print(deepseek_llm2.invoke("我有5个苹果，吃了3个，还剩几个？"))
 
 以上输出结果如下：
 
-![image.png](https://fynotefile.oss-cn-zhangjiakou.aliyuncs.com/fynote/fyfile/20/1769150438021/bb56fde800b64468a45695c30077dc4d.jpg)
+![image.png](/langchain/images/ch2-models-01.jpg)
 
 我们也可以在流式/非流式调用大模型过程中获取推理输出内容，示例：
 
@@ -1524,7 +1524,7 @@ print(response.content)
 
 以上代码运行结果如下：
 
-![image.png](https://fynotefile.oss-cn-zhangjiakou.aliyuncs.com/fynote/fyfile/20/1769150438021/b64de259eb4544c7bae2f11ea9498754.jpg)
+![image.png](/langchain/images/ch2-models-02.jpg)
 
 使用config时注意如下几点：
 

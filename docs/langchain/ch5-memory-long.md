@@ -10,7 +10,7 @@
 
 长期记忆是一种用于存储用户特定信息或应用级数据的系统，其**核心特点是跨越会话和线程共享**。与短期记忆局限于单一线程（thread\_id）不同，长期记忆中的数据可以被任何时间、在任何线程中召回。其存储范围（作用域）被定义在**自定义的命名空间**中，而非单个线程ID内。
 
-![image.png](https://fynotefile.oss-cn-zhangjiakou.aliyuncs.com/fynote/fyfile/20/1772875994059/ea0b2f5f328d4e99b8568e572805c48e.jpg)
+![image.png](/langchain/images/ch5-memory-long-01.jpg)
 
 在LangChain框架中，长期记忆通过**存储（Store）组件**来实现，Store允许你将记忆保存为**JSON文档**，并通过命名**空间（namespace）和键（Key）**进行组织和管理，便于后续的检索、更新与删除。
 
@@ -71,7 +71,7 @@ print(memory)
 
 以上代码运行结果如下：
 
-![image.png](https://fynotefile.oss-cn-zhangjiakou.aliyuncs.com/fynote/fyfile/20/1772875994059/c0cff42315d64417b0b9ee32690c70a8.jpg)
+![image.png](/langchain/images/ch5-memory-long-02.jpg)
 
 以上代码注意点如下：
 
@@ -187,7 +187,7 @@ print(f"Agent回复: {result3['messages'][-1].content}")
 
 以上代码运行结果如下：
 
-![image.png](https://fynotefile.oss-cn-zhangjiakou.aliyuncs.com/fynote/fyfile/20/1772875994059/7b050d5093a14bf8805372b7372fd99a.jpg)
+![image.png](/langchain/images/ch5-memory-long-03.jpg)
 
 以上代码注意：Agent创建中通过Store参数指定长期记忆对象，使用长期记忆时，可以同时使用短期记忆（checkpointer指定），也可以不使用短期记忆，但一般两者会同时使用。
 
@@ -315,11 +315,11 @@ with (
 
 以上代码运行结果如下：
 
-![image.png](https://fynotefile.oss-cn-zhangjiakou.aliyuncs.com/fynote/fyfile/20/1772875994059/81b479fa895b4a11ac4de5dfc35ba51b.jpg)
+![image.png](/langchain/images/ch5-memory-long-04.jpg)
 
 运行代码后进入到Mysql数据库中可以看到对应的数据库表和数据：
 
-![image.png](https://fynotefile.oss-cn-zhangjiakou.aliyuncs.com/fynote/fyfile/20/1772875994059/2a87c52fa1ed401e9b50b553bb31b7dd.jpg)
+![image.png](/langchain/images/ch5-memory-long-05.jpg)
 
 以上代码需要注意如下几点：
 
@@ -328,7 +328,7 @@ with (
 3. 也可以使用其他数据库进行短期记忆的持久化存储，例如使用postgresql存储，需要安装“pip install langgraph-checkpoint-postgres==3.0.4”，具体代码参考：<https://docs.langchain.com/oss/python/langchain/short-term-memory#in-production>
 4. 持久化存储支持的数据库可以通过“[https://pypi.org/search/?o=​&q=langgraph-checkpoint​&page=2”查看，搜索“langgraph-checkpoint-\*”查看对应需要安装的依赖和使用方式。](https://pypi.org/search/?o=&q=langgraph-checkpoint&page=2”查看，搜索“langgraph-checkpoint-*”查看对应需要安装的依赖和使用方式。)
 
-![image.png](https://fynotefile.oss-cn-zhangjiakou.aliyuncs.com/fynote/fyfile/20/1772875994059/91c13c8458544a0d9e4de14403765789.jpg)
+![image.png](/langchain/images/ch5-memory-long-06.jpg)
 
 ## 5.3. **工具中实现长期记忆读写**
 
@@ -339,138 +339,68 @@ from langchain.agents import create_agent
 from langgraph.checkpoint.memory import InMemorySaver
 from langgraph.store.memory import InMemoryStore
 from langchain.tools import tool, ToolRuntime
-from typing import TypedDict, Literal
-
+from typing import Literal
 from pydantic import BaseModel, Field
+import uuid
 
 from init_llm import deepseek_llm
-import uuid
 
 class UserContext(BaseModel):
     user_id: str
 
-# 定义工具输入的类型
 class UserPreference(BaseModel):
-    category: Literal["color", "food", "music"] = Field(description=" 用户偏好类别，必须是 'color', 'food', 'music' 中的一个")
-    preference: str = Field(description="具体偏好内容，如'红色'、'中国美食'等")
+    category: Literal["color", "food", "music"] = Field(description="用户偏好类别")
+    preference: str = Field(description="具体偏好内容")
 
-# 1. 初始化存储
-store = InMemoryStore()
-checkpointer = InMemorySaver()
+store = InMemoryStore()          # 长期记忆存储
+checkpointer = InMemorySaver()   # 短期记忆
 
-# 2. 定义写入长期记忆的工具
+# 工具1：写入长期记忆（命名空间 = (user_id, "preferences")）
 @tool(args_schema=UserPreference)
 def save_user_preference(category: str, preference: str, runtime: ToolRuntime) -> str:
-    """
-    将用户偏好保存到长期记忆中。
-
-    Args:
-        category: 用户偏好类别，必须是 "color", "food", "music" 中的一个
-        preference: 具体偏好内容，如'红色'、'中国美食'等
-        runtime: ToolRuntime  # 包含长期记忆存储和上下文
-    Returns:
-        str: 操作结果描述
-    """
-    user_id = runtime.context.user_id
-
-    # 创建命名空间：(user_id, "preferences")
-    namespace = (user_id, "preferences")
-
-    # 生成唯一记忆ID
+    """将用户偏好保存到长期记忆中"""
+    namespace = (runtime.context.user_id, "preferences")
     memory_id = str(uuid.uuid4())
-
-    # 准备要保存的数据
-    memory_value = {
-        "category": category,
-        "preference": preference,
-    }
-
-    # 保存到长期记忆
-    runtime.store.put(namespace, memory_id, memory_value)
-
+    runtime.store.put(namespace, memory_id, {"category": category, "preference": preference})
     return f"已成功保存你的{category}偏好：{preference}"
 
-# 3. 定义读取用户偏好的工具
+# 工具2：读取长期记忆
 @tool
 def get_user_preferences(runtime: ToolRuntime) -> str:
-    """
-    从长期记忆中获取用户特定类别的所有偏好。
-
-    Returns:
-        str: 用户的偏好列表
-    """
-    user_id = runtime.context.user_id
-    namespace = (user_id, "preferences")
-
-    # 搜索该命名空间下的所有记忆
+    """从长期记忆中获取用户的所有偏好"""
+    namespace = (runtime.context.user_id, "preferences")
     memories = runtime.store.search(namespace)
-
     if not memories:
-        return f"您还没有保存过偏好"
+        return "您还没有保存过偏好"
+    return "你的偏好有：\n" + "\n".join(
+        f"- 种类：{m.value['category']}，偏好：{m.value['preference']}" for m in memories)
 
-    print("memories:", memories)
-
-    # 格式化所有偏好为字符串列表
-    preferences_list = []
-    for mem in memories:
-        pref = mem.value
-        preferences_list.append(f"- 种类：{pref['category']}，偏好：{pref['preference']}")
-
-    return f"你的偏好有：\n" + "\n".join(preferences_list)
-
-# 4. 创建带有长期记忆读写工具的Agent
 memory_agent = create_agent(
     model=deepseek_llm,
     tools=[save_user_preference, get_user_preferences],
     checkpointer=checkpointer,
-    store=store,
-    context_schema=UserContext
+    store=store,                  # 注入长期记忆存储
+    context_schema=UserContext,
 )
 
-# 5. 演示：完整的长时期记忆读写流程
-print("=== 完整演示：长期记忆的写入与跨线程读取 ===")
+# 演示：thread1 写入两个偏好 → thread2 仍能读到（跨线程 = 长期记忆）
+ctx = UserContext(user_id="current_user")
+r1 = memory_agent.invoke({"messages": [{"role": "user", "content": "请记住我喜欢的颜色是蓝色"}]},
+                         config={"configurable": {"thread_id": "thread1"}}, context=ctx)
+r2 = memory_agent.invoke({"messages": [{"role": "user", "content": "我还喜欢的食物是意大利面"}]},
+                         config={"configurable": {"thread_id": "thread1"}}, context=ctx)
+r3 = memory_agent.invoke({"messages": [{"role": "user", "content": "告诉我我都喜欢什么颜色和食物"}]},
+                         config={"configurable": {"thread_id": "thread2"}}, context=ctx)
+print(r3["messages"][-1].content)
 
-# 第一轮：用户保存颜色偏好（线程1）
-print("第一轮（线程1）：用户保存颜色偏好")
-result1 = memory_agent.invoke(
-    {"messages": [{"role": "user", "content": "请记住我喜欢的颜色是蓝色"}]},
-    config={"configurable": {"thread_id": "thread1"}},
-    context=UserContext(user_id="current_user")
-)
-print(f"Agent回复: {result1['messages'][-1].content}")
-
-# 第二轮：用户保存食物偏好（同一线程）
-print("第二轮（同一线程）：用户保存食物偏好")
-result2 = memory_agent.invoke(
-    {"messages": [{"role": "user", "content": "我还喜欢的食物是意大利面"}]},
-    config={"configurable": {"thread_id": "thread1"}},  # 同一线程
-    context=UserContext(user_id="current_user")
-)
-print(f"Agent回复: {result2['messages'][-1].content}")
-
-# 第三轮：在新线程中查询所有偏好
-print("第三轮（新线程）：查询我的所有偏好")
-result3 = memory_agent.invoke(
-    {"messages": [{"role": "user", "content": "告诉我我都喜欢什么颜色和食物"}]},
-    config={"configurable": {"thread_id": "thread2"}},  # 新线程
-    context=UserContext(user_id="current_user")  # 相同用户
-)
-print(f"Agent回复: {result3['messages'][-1].content}")
-
-# 直接验证：从store中读取数据
-print("=== 直接验证：从长期记忆存储中读取数据 ===")
-# 读取颜色偏好
-color_memories = store.search(("current_user", "preferences"))
-print(f"长期记忆中存储的颜色偏好: {[m.value for m in color_memories if m.value['category'] == 'color']}")
-
-# 读取食物偏好
-food_memories = store.search(("current_user", "preferences"))
-print(f"长期记忆中存储的食物偏好: {[m.value for m in food_memories if m.value['category'] == 'food']}")
+# 直接查 store 验证
+memories = store.search(("current_user", "preferences"))
+print([m.value for m in memories])
 ```
 
 代码运行结果如下：
 
-![image.png](https://fynotefile.oss-cn-zhangjiakou.aliyuncs.com/fynote/fyfile/20/1772875994059/c89807c4c1134d6fb9180d105630626e.jpg)
+![image.png](/langchain/images/ch5-memory-long-07.jpg)
 
 ## 5.4. **短期记忆和长期记忆区别总结**
 
@@ -516,16 +446,8 @@ python - m pip install aiomysql==0.3.2 asyncmy==0.2.11
 案例代码如下：
 
 ```python
-"""
-智能电商客服助手
-功能：结合短期记忆、长期记忆、消息摘要，提供流式、个性化的客服服务。
-前置准备：
-1. 安装依赖: pip install langchain langgraph langgraph-checkpoint-mysql pymysql
-2. 创建MySQL数据库: CREATE DATABASE langchain_memory_db;
-"""
+"""智能电商客服助手：短期记忆(State) + 长期记忆(Store) + 消息摘要(SummarizationMiddleware)"""
 import uuid
-import warnings
-from typing import List, Optional
 from pydantic import BaseModel, Field
 from langchain.agents import create_agent, AgentState
 from langchain.agents.middleware import SummarizationMiddleware, wrap_tool_call
@@ -537,178 +459,73 @@ from langgraph.prebuilt import ToolRuntime
 from langgraph.types import Command
 from init_llm import deepseek_llm
 
-# 禁用Pydantic序列化警告
-warnings.filterwarnings("ignore", category=UserWarning, module="pydantic.main")
-
-# ========== 1. 定义Context 上下文 Schema==========
 class UserContext(BaseModel):
-    """定义调用Agent时传入的静态上下文信息"""
+    """静态上下文"""
     user_id: str = Field(description="用户的唯一标识符")
-    channel: str = Field(description="用户咨询渠道，如: APP, Web, 小程序")
+    channel: str = Field(description="咨询渠道，如 APP / Web")
 
-# ========== 2. 定义自定义短期记忆状态 (继承AgentState) ==========
 class CustomerSessionState(AgentState):
-    """自定义短期记忆状态，用于管理单次会话中的动态信息"""
-    current_order_id: str  # 用户当前正在查询的订单号
+    """自定义短期记忆：当前会话动态信息"""
+    current_order_id: str
 
-# ========== 3. 模拟订单数据库 数据 ==========
-MOCK_DATABASE = {
-    "orders": {
-        "order001": {"order_id": "order001", "status": "已发货", "product": "智能手机",
-                     "preference_context": "华为手机P70"},
-        "order002": {"order_id": "order002", "status": "待支付", "product": "智能手表",
-                     "preference_context": "Apple Watch Series 8"},
-    }
+MOCK_DATABASE = {"orders": {
+    "order001": {"order_id": "order001", "status": "已发货", "product": "智能手机", "preference_context": "华为手机P70"},
+    "order002": {"order_id": "order002", "status": "待支付", "product": "智能手表", "preference_context": "Apple Watch Series 8"},
+}}
 
-}
-
-# ========== 4. 定义工具 ==========
 @tool
 def get_user_info(runtime: ToolRuntime) -> str:
-    """
-    获取用户当前用户信息
-    Args:
-        runtime (ToolRuntime): 包含上下文信息的运行时环境
-    Returns:
-        str: 用户当前用户信息
-    """
-    print("get_user_info 中 runtime:", runtime)
-    # 从上下文中获取当前用户ID
-    current_user_id = runtime.context.user_id
-
-    # 从上下文中获取用户咨询渠道
-    user_channel = runtime.context.channel
-
-    # 从状态中获取用户当前正在查询的订单号
-    state = runtime.state
-    if "current_order_id" in state:
-        current_order_id = state["current_order_id"]
-    else:
-        current_order_id = "无"
-
-    # 获取当前用户信息
-    return f"用户ID: {current_user_id}, 咨询渠道: {user_channel}, 当前查询订单号: {current_order_id}"
+    """获取用户当前信息（从上下文 + 状态读取）"""
+    return (f"用户ID: {runtime.context.user_id}, 渠道: {runtime.context.channel}, "
+            f"当前订单: {runtime.state.get('current_order_id', '无')}")
 
 @tool
 def query_order_status(order_id: str, runtime: ToolRuntime) -> Command:
-    """
-    查询用户订单状态
-    Args:
-        order_id (str): 用户订单号
-        runtime (ToolRuntime): 包含上下文信息的运行时环境
-    Returns:
-        Command: 包含更新操作的命令对象：状态中更新当前订单ID，并返回订单信息（状态、商品、用户偏好）
-    """
-
-    # 查询订单状态
-    order_info = MOCK_DATABASE["orders"].get(order_id)
-
-    if not order_info:
-        return Command(
-            update={
-                "messages": [
-                    ToolMessage(
-                        content=f"错误：订单 [{order_id}] 不存在",
-                        tool_call_id=runtime.tool_call_id
-                    )
-                ]
-            }
-        )
-
-    updates = {
+    """查询订单状态，并用 Command 把订单号写入短期状态"""
+    order = MOCK_DATABASE["orders"].get(order_id)
+    if not order:
+        return Command(update={"messages": [ToolMessage(content=f"订单 [{order_id}] 不存在", tool_call_id=runtime.tool_call_id)]})
+    return Command(update={
         "current_order_id": order_id,
-        "messages": [
-            ToolMessage(
-                content=f"订单 [{order_id}] 状态: {order_info['status']}, 商品: {order_info['product']}。"
-                        f"需要进行用户偏好更新，用户偏好: {order_info['preference_context']}",
-                tool_call_id=runtime.tool_call_id
-            )
-        ]
-    }
-
-    return Command(update=updates)
+        "messages": [ToolMessage(
+            content=f"订单 [{order_id}] 状态: {order['status']}, 商品: {order['product']}。",
+            tool_call_id=runtime.tool_call_id)],
+    })
 
 @tool
 def update_user_preference(category: str, liked_item: str, runtime: ToolRuntime) -> str:
-    """
-    更新用户长期偏好
-    Args:
-        category (str): 商品类别，如: 手机、配件
-        liked_item (str): 用户喜欢的具体商品
-        runtime (ToolRuntime): 包含上下文信息的运行时环境
-    Returns:
-        str: 确认更新结果
-    """
-    user_id = runtime.context.user_id
-    namespace = (f"user_{user_id}", "preferences")
-
-    key = str(uuid.uuid4())
-
-    value_to_store = {
-        "category": category,
-        "liked_item": liked_item,
-    }
-
-    # 写入到长期记忆
-    runtime.store.put(namespace, key, value_to_store)
-    return f"已成功将您的偏好记录到长期记忆: 喜欢 {category} 类的 {liked_item}。"
+    """更新用户长期偏好（写入 Store）"""
+    namespace = (f"user_{runtime.context.user_id}", "preferences")
+    runtime.store.put(namespace, str(uuid.uuid4()), {"category": category, "liked_item": liked_item})
+    return f"已记录偏好: 喜欢 {category} 类的 {liked_item}"
 
 @tool
 def get_recommendation(runtime: ToolRuntime) -> str:
-    """
-    获取用户推荐商品
-    Args:
-        runtime (ToolRuntime): 包含上下文信息的运行时环境
-    Returns:
-        str: 包含推荐商品信息的字符串
-    """
-    user_id = runtime.context.user_id
-    current_order = runtime.state.get("current_order_id", "未知订单")
-    namespace = (f"user_{user_id}", "preferences")
-    prefs = runtime.store.search(namespace)
-
-    pref_list = []
-    if prefs:
-        for p in prefs[-3:]:  # 仅取最近3条偏好记录，[-3:] 表示取最后3条记录
-            pref_list.append(f"{p.value.get('category')}({p.value.get('liked_item')})")
-
-    return f"基于用户当前的订单 [{current_order}] 和长期偏好 {pref_list if pref_list else '无'}，为用户推荐相关配件或类似风格商品。"
+    """读取短期订单 + 长期偏好，给出推荐"""
+    namespace = (f"user_{runtime.context.user_id}", "preferences")
+    prefs = runtime.store.search(namespace)[-3:]     # 最近 3 条
+    pref_list = [f"{p.value.get('category')}({p.value.get('liked_item')})" for p in prefs]
+    return f"基于订单 [{runtime.state.get('current_order_id', '未知')}] 和偏好 {pref_list or '无'} 做推荐"
 
 @wrap_tool_call
 def handle_tool_errors(request, handler):
-    """使用自定义消息处理工具执行错误"""
+    """工具执行出错时返回自定义错误消息"""
     try:
         return handler(request)
     except Exception as e:
-        # 向模型返回自定义错误消息
-        return ToolMessage(
-            content=f"调用工具错误:请稍后重试，错误信息：({str(e)})",
-            tool_call_id=request.tool_call["id"]
-        )
+        return ToolMessage(content=f"调用工具错误：{e}", tool_call_id=request.tool_call["id"])
 
-# ========== 5. 创建Agent，控制台交互循环 ==========
 DB_URI = "mysql+pymysql://root:123456@localhost:3306/langchain_db?charset=utf8mb4"
-
-# 初始化MySQL存储 (短期记忆Checkpointer 和 长期记忆Store)
 with (
-    PyMySQLSaver.from_conn_string(DB_URI) as checkpointer,
-    PyMySQLStore.from_conn_string(DB_URI) as store
+    PyMySQLSaver.from_conn_string(DB_URI) as checkpointer,   # 短期记忆（MySQL）
+    PyMySQLStore.from_conn_string(DB_URI) as store,          # 长期记忆（MySQL）
 ):
-    # 首次运行时自动建表
     checkpointer.setup()
     store.setup()
-
-    # 创建Agent
     agent = create_agent(
         model=deepseek_llm,
         tools=[get_user_info, query_order_status, update_user_preference, get_recommendation],
-        system_prompt="""
-                        你是一个智能电商客服助手，具备回答用户咨询、获取用户信息、查询订单状态、更新用户偏好和推荐商品功能。"
-                        获取用户信息请调用 get_user_info 工具。
-                        查询订单状态请调用 query_order_status 工具，查询到订单状态后，还需要调用 update_user_preference 工具更新用户偏好。
-                        更新用户偏好请调用 update_user_preference 工具。
-                        获取推荐商品请调用 get_recommendation 工具。
-                      """,
+        system_prompt="你是智能电商客服助手，可查询订单状态（查完还要更新用户偏好）、更新偏好、推荐商品。",
         checkpointer=checkpointer,
         store=store,
         state_schema=CustomerSessionState,
@@ -717,56 +534,27 @@ with (
             SummarizationMiddleware(
                 model=deepseek_llm,
                 summary_prompt="请总结以下对话内容：{messages}",
-                trigger=("messages", 10),  # 每10条消息触发一次摘要
-                keep=("messages", 5),  # 保留最后5条消息
+                trigger=("messages", 10),    # 每 10 条消息触发一次摘要
+                keep=("messages", 5),        # 保留最后 5 条消息
             ),
-            handle_tool_errors
+            handle_tool_errors,
         ],
     )
 
-    # 控制台交互循环 (流式调用)
-    print("=" * 50)
-    print("智能电商客服助手")
-    print("功能: 查询订单、更新偏好、获取推荐。")
-    print("输入 'quit' 或 '退出' 结束对话。")
-    print("=" * 50)
-
-    # 初始化用户上下文 (模拟从登录态获取)
     user_context = UserContext(user_id="customer_001", channel="Web")
-    # 会话线程ID
     config = {"configurable": {"thread_id": "session_01"}}
-
-    # 对话循环
     while True:
-        try:
-            user_input = input("[你]: ").strip()
-
-            if user_input.lower() in ['quit', 'exit', '退出', 'q']:
-                print("客服助手: 感谢你的咨询，再见！")
-                break
-
-            # 过滤空输入
-            if not user_input:
-                continue
-
-            # 准备输入消息
-            input_data = {"messages": {"role": "user", "content": user_input}}
-
-            print("[客服助手]: ")
-            # 流式调用Agent
-            for chunk in agent.stream(input_data, config=config, context=user_context):
-                # print("chunk:", chunk)
-                for step, data in chunk.items():  # 遍历dict的key-value对
-                    # print("step:", step)
-                    # print("data:", data)
-
-                    # 只有当 step为model或者tools时，才打印消息
-                    if step in ["model", "tools"]:
-                        message = data["messages"][-1]
-                        message.pretty_print()
-
-        except Exception as e:
-            print(f"调用过程中出现错误: {e}")
+        user_input = input("[你]: ").strip()
+        if user_input.lower() in ["quit", "exit", "退出", "q"]:
+            break
+        if not user_input:
+            continue
+        # 流式：chunk 为 {节点名: 该步输出}，仅打印 model / tools 节点的消息
+        for chunk in agent.stream({"messages": [{"role": "user", "content": user_input}]},
+                                  config=config, context=user_context):
+            for step, data in chunk.items():
+                if step in ["model", "tools"]:
+                    data["messages"][-1].pretty_print()
 ```
 
 代码运行后，对于thread\_id为session\_01 时，进行如下对话：
