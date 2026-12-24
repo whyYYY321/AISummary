@@ -26,6 +26,14 @@ body {
   background-color: rgba(250, 245, 236, .82) !important;
 }
 
+.VPDoc .aside .aside-curtain {
+  display: none;
+}
+
+.VPDoc .aside .aside-container {
+  mask-image: linear-gradient(to bottom, #000 calc(100% - 32px), transparent 100%);
+}
+
 .dark {
   --vp-c-bg: #24211e;
   --vp-c-bg-soft: #302a26;
