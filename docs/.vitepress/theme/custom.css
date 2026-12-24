@@ -93,6 +93,33 @@ body {
   }
 }
 
+/* Place chapter navigation on the right on desktop. The page outline uses
+   VitePress's left-aside layout and mobile navigation remains unchanged. */
+@media (min-width: 960px) {
+  .Layout > aside.VPSidebar {
+    right: 0;
+    left: auto;
+  }
+
+  #VPContent.VPContent.has-sidebar {
+    padding-right: var(--vp-sidebar-width);
+    padding-left: 0;
+  }
+}
+
+@media (min-width: 1440px) {
+  .Layout > aside.VPSidebar {
+    width: calc((100% - var(--vp-layout-max-width)) / 2 + var(--vp-sidebar-width));
+    padding-right: max(32px, calc((100% - (var(--vp-layout-max-width) - 64px)) / 2));
+    padding-left: 32px;
+  }
+
+  #VPContent.VPContent.has-sidebar {
+    padding-right: calc((100vw - var(--vp-layout-max-width)) / 2 + var(--vp-sidebar-width));
+    padding-left: calc((100vw - var(--vp-layout-max-width)) / 2);
+  }
+}
+
 .dark {
   --vp-c-bg: #262421;
   --vp-c-bg-soft: #302d28;

@@ -15,6 +15,7 @@ export default withMermaid(defineConfig({
   },
 
   themeConfig: {
+    aside: 'left',
     nav: [
       { text: '首页', link: '/' },
       {
