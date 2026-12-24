@@ -24,7 +24,8 @@ export default withMermaid(defineConfig({
           { text: 'LangChain', link: '/langchain/' },
           { text: 'LangGraph', link: '/langgraph/' },
           { text: '携程助手项目', link: '/ctrip/' },
-          { text: 'RAG', link: '/rag/' }
+          { text: 'RAG', link: '/rag/' },
+          { text: 'OpenClaw 企业实战', link: '/openclaw/' }
         ]
       }
     ],
@@ -104,6 +105,12 @@ export default withMermaid(defineConfig({
             { text: 'GraphRAG + 多模态 RAG + Ragas', link: '/rag/graphrag-multimodal-rag-ragas' },
             { text: 'RAG + LangGraph + Milvus', link: '/rag/rag-langgraph-milvus' }
           ]
+        }
+      ],
+      '/openclaw/': [
+        {
+          text: 'OpenClaw 企业实战',
+          link: '/openclaw/'
         }
       ]
     },
