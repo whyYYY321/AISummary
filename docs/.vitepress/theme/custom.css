@@ -1,4 +1,6 @@
 :root {
+  --vp-layout-max-width: min(1760px, 100vw);
+  --vp-sidebar-width: 256px;
   --reading-serif: Georgia, 'Noto Serif SC', 'Songti SC', SimSun, serif;
   --vp-c-bg: #f5f2eb;
   --vp-c-bg-soft: #ebe7de;
@@ -45,6 +47,41 @@ body {
 
 .VPDoc .aside .aside-container {
   mask-image: linear-gradient(to bottom, #000 calc(100% - 32px), transparent 100%);
+}
+
+/* Give articles more room while keeping the navigation and outline visible. */
+@media (min-width: 1280px) {
+  .VPDoc.has-sidebar .container {
+    justify-content: center;
+  }
+
+  .VPDoc.has-sidebar .content {
+    flex: 1 1 0;
+    min-width: 0;
+    max-width: 1100px;
+    padding-right: clamp(16px, 2vw, 40px);
+    padding-left: clamp(16px, 2vw, 40px);
+  }
+
+  .VPDoc.has-sidebar .content-container {
+    max-width: 1000px;
+  }
+
+  .VPDoc.has-sidebar .aside {
+    flex: 0 0 224px;
+    max-width: 224px;
+    padding-left: 24px;
+  }
+
+  .VPDoc.has-sidebar .aside.left-aside {
+    padding-right: 24px;
+    padding-left: 0;
+  }
+
+  .VPDoc.has-sidebar .aside-container,
+  .VPDoc.has-sidebar .aside-curtain {
+    width: 200px;
+  }
 }
 
 .dark {
