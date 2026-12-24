@@ -14,10 +14,6 @@ RAG（Retrieval-Augmented Generation，检索增强生成）通过检索外部�
 
 [多模态 RAG 流程](./multimodal-rag.md)：涵盖文档解析、图文入库、检索、答案评估与人工确认。
 
-## 携程助手项目
-
-- [携程智能助手项目](./ctrip-assistant.md)：项目正文与工作流。
-
 ## 其他配套资料
 
 - [GraphRAG + 多模态 RAG + Ragas（含答案）](./graphrag-multimodal-rag-ragas.md)：项目正文与工作流。

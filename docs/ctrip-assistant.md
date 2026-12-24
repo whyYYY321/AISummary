@@ -99,7 +99,7 @@ Safe Tools  Sensitive Tools
 
 ### 3.1 流程图
 
-![携程智能助手 LangGraph 工作流图](/rag/images/ctrip-assistant-01.png)
+![携程智能助手 LangGraph 工作流图](/ctrip/images/ctrip-assistant-01.png)
 
 ### 3.2 节点梳理
 

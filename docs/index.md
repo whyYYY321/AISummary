@@ -4,7 +4,7 @@ layout: home
 hero:
   name: 知识库笔记
   text: 大模型应用学习与项目实践
-  tagline: LangChain、LangGraph 与 RAG，从基础概念到项目方案
+  tagline: LangChain、LangGraph、携程助手与 RAG，从基础概念到项目方案
   actions:
     - theme: brand
       text: 开始阅读
@@ -25,7 +25,7 @@ features:
   - icon: 🧳
     title: 携程助手项目
     details: 携程智能助手项目配套资料与项目背景文档。
-    link: /rag/#携程助手项目
+    link: /ctrip/
   - icon: 📚
     title: RAG 项目
     details: 传统 RAG 检索增强、多模态文档解析与问答流程。

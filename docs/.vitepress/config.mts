@@ -23,6 +23,7 @@ export default withMermaid(defineConfig({
         items: [
           { text: 'LangChain', link: '/langchain/' },
           { text: 'LangGraph', link: '/langgraph/' },
+          { text: '携程助手项目', link: '/ctrip/' },
           { text: 'RAG', link: '/rag/' }
         ]
       }
@@ -75,6 +76,9 @@ export default withMermaid(defineConfig({
           ]
         }
       ],
+      '/ctrip/': [
+        { text: '携程助手项目', link: '/ctrip/' }
+      ],
       '/rag/': [
         {
           text: '课程索引',
@@ -97,7 +101,6 @@ export default withMermaid(defineConfig({
         {
           text: '项目资料',
           items: [
-            { text: '携程智能助手项目', link: '/rag/ctrip-assistant' },
             { text: 'GraphRAG + 多模态 RAG + Ragas', link: '/rag/graphrag-multimodal-rag-ragas' },
             { text: 'RAG + LangGraph + Milvus', link: '/rag/rag-langgraph-milvus' }
           ]
