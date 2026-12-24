@@ -8,7 +8,6 @@ export default withMermaid(defineConfig({
   title: '知识库笔记',
   description: '个人知识库：AI 大模型、LangChain、LangGraph、RAG 等学习笔记',
   cleanUrls: true,
-  srcExclude: ['ctrip-assistant.md', 'graphrag-multimodal-rag-ragas.md', 'rag-langgraph-milvus.md'],
   ignoreDeadLinks: true,
 
   mermaid: {
