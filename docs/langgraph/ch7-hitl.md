@@ -10,27 +10,6 @@
 
 interrupt() 函数可以在**任意节点、任意位置暂停图的执行**，把一个值（通常是"请审批的详情"）抛给调用方，然后无限期等待，直到调用方用 Command(resume=...) 恢复。恢复时，resume 的值会作为 interrupt() 的返回值，节点从暂停点继续往下走。
 
-```python
-# interrupt使用
-def ask_name(state: State) -> dict:
-    """节点内使用interrupt暂停，恢复后 interrupt 返回用户输入的值"""
-    name = interrupt("请问您的姓名是？")
-return {"name": name}
-
-... ...
-#执行
-stream = graph.stream_events({...}, config=config, version="v3")
-
-#判断中断 stream.interrupted ,为True表示有中断，False 没有中断
-
-#获取中断的值
-print(f"interrupt 值: {stream.interrupts[0].value}")
-
-... ...
-#interrupt恢复执行
-resumed = graph.stream_events(Command(resume="张三"), config=config, version="v3")
-```
-
 使用interrupt()注意如下几点：
 
 **1. interrupt(xx)传值**
@@ -61,60 +40,6 @@ interrupt(xx)中可以传入**字符串、数字、字典**等，传给 interrup
 
 案例：客服系统需要先收集用户姓名才能继续。节点调用 interrupt() 暂停图执行，把问题抛给调用方；收到 Command(resume=...) 后，interrupt() 返回该值，图从暂停点继续。
 
-```python
-from typing import TypedDict
-
-from langgraph.checkpoint.memory import InMemorySaver
-from langgraph.graph import StateGraph, START, END
-from langgraph.types import interrupt, Command
-
-class State(TypedDict):
-    """图状态：用户姓名"""
-    name: str
-
-def ask_name(state: State) -> dict:
-    """节点：暂停并询问用户姓名，恢复后 interrupt 返回用户输入的值"""
-    name = interrupt("请问您的姓名是？")
-    return {"name": name}
-
-# ============================================================
-# 构建图（带 Checkpointer）
-# ============================================================
-builder = StateGraph(State)
-builder.add_node("ask_name", ask_name)
-
-builder.add_edge(START, "ask_name")
-builder.add_edge("ask_name", END)
-
-graph = builder.compile(checkpointer=InMemorySaver())
-
-config = {"configurable": {"thread_id": "thread001"}}
-
-if __name__ == "__main__":
-    # ============================================================
-    # 第一次运行：触发 interrupt，图暂停
-    # ============================================================
-    print("========== 第一次运行：触发 interrupt ==========")
-    stream = graph.stream_events({"name": ""}, config=config, version="v3")
-    xx = stream.output  # 驱动流直到暂停
-
-    print(f"stream.interrupted: {stream.interrupted}")
-    print(f"stream.interrupts: {stream.interrupts}")
-    print(f"interrupt 值: {stream.interrupts[0].value}")
-
-    # ============================================================
-    # 第二次运行：Command(resume=...) 恢复，值传给 interrupt 的返回值
-    # ============================================================
-    print("\n========== 第二次运行：恢复执行 ==========")
-    resumed = graph.stream_events(Command(resume="张三"), config=config, version="v3")
-    print(f"最终 state: {resumed.output}")
-    print(f"resumed.interrupted: {resumed.interrupted}")
-```
-
-以上代码运行结果：
-
-![image.png](/langgraph/images/ch7-hitl-01.jpg)
-
 以上代码注意如下几点：
 
 1. **v3 是惰性流**，stream\_events 只创建对象，不执行图。任何一次投影属性访问（interrupts/interrupted/output）或遍历 messages 才会驱动图。
@@ -126,34 +51,6 @@ if __name__ == "__main__":
 
 上面案例中，stream\_events 触发中断 → 看 interrupts → Command(resume) 恢复 → 结束。但在真实的人机协同应用中，经常要反复和用户**交互多轮**，比如先问姓名、再问年龄、又确认信息，而且每轮都要实时流式显示 LLM 的回复，等用户输入后继续。
 
-官方给出了一套通用的驱动模式：用一个 **while True 循环反复调用 stream\_events，每次处理完中断后再恢复，直到图完整跑完**（stream.interrupted 为 False）。核心代码如下：
-
-```python
-from langgraph.types import Command
-
-stream_input: dict | Command = initial_input   # 第一轮传入初始输入
-
-while True:
-    stream = graph.stream_events(stream_input, config=config, version="v3")
-
-    # ① 流式显示 AI 回复（token 逐字输出）
-    for message in stream.messages:
-        for token in message.text:
-            display_streaming_content(token)
-
-    # ② 图跑完（或暂停）后，检查是否中断
-    if not stream.interrupted:
-        final_state = stream.output   # 完整跑完，拿最终状态，结束循环
-        break
-
-    # ③ 有中断：读取载荷，询问用户输入
-    interrupt_info = stream.interrupts[0].value
-    user_response = get_user_input(interrupt_info)
-
-    # ④ 把用户响应作为下一次 stream_events 的输入（resume）
-    stream_input = Command(resume=user_response)
-```
-
 while True 循环会一直转，直到某次运行 **stream.interrupted 为 False**（图真的跑完了）才 break 退出。以上循环中涉及到**Stream的四个投影**：
 
 - **stream.messages**：LLM 输出的内容块，逐字输出。
@@ -162,68 +59,6 @@ while True 循环会一直转，直到某次运行 **stream.interrupted 为 Fals
 - **stream.output**：当 interrupted 为 False 时，图已完整跑完，用它拿最终状态。
 
 案例：一个"新用户登记"助手，需要多轮询问用户信息（姓名、年龄），每轮都实时流式显示 LLM 回复，等用户输入后再进入下一轮，直到收集完成。
-
-```python
-"""多轮 interrupt 收集信息 + 条件边校验：姓名 → 年龄 → 确认（是/否/其他）"""
-from typing import Annotated
-import operator
-from langchain_core.messages import AIMessage
-from langgraph.checkpoint.memory import InMemorySaver
-from langgraph.graph import StateGraph, START, END, MessagesState
-from langgraph.types import interrupt, Command
-
-class State(MessagesState):
-    info: Annotated[list[str], operator.add]    # 已收集的用户信息
-    confirm_answer: str                         # 最近一次确认输入
-
-def ask_name(state: State) -> dict:
-    name = interrupt("请输入您的姓名：")
-    return {"info": [f"姓名={name}"], "messages": [AIMessage(content=f"好的，{name}！")]}
-
-def ask_age(state: State) -> dict:
-    age = interrupt("请输入您的年龄：")
-    return {"info": [f"年龄={age}"], "messages": [AIMessage(content=f"收到，{age} 岁。")]}
-
-def confirm(state: State) -> dict:
-    """interrupt 只收集输入，合法性判断交给条件边"""
-    answer = interrupt({"question": "请确认以下信息是否正确？请回复[是/否]", "info": "|".join(state["info"])})
-    return {"confirm_answer": str(answer).strip()}
-
-def complete(state: State) -> dict:
-    return {"messages": [AIMessage(content=f"登记完成：{'|'.join(state['info'])}")]}
-
-def cancel(state: State) -> dict:
-    return {"messages": [AIMessage(content="好的，已取消登记。")]}
-
-def route_confirm(state: State) -> str:
-    return {"是": "complete", "否": "cancel"}.get(state.get("confirm_answer", ""), "confirm")
-
-builder = StateGraph(State)
-for name, fn in [("ask_name", ask_name), ("ask_age", ask_age), ("confirm", confirm),
-                 ("complete", complete), ("cancel", cancel)]:
-    builder.add_node(name, fn)
-builder.add_edge(START, "ask_name")
-builder.add_edge("ask_name", "ask_age")
-builder.add_edge("ask_age", "confirm")
-builder.add_conditional_edges("confirm", route_confirm, {"confirm": "confirm", "complete": "complete", "cancel": "cancel"})
-builder.add_edge("complete", END)
-builder.add_edge("cancel", END)
-graph = builder.compile(checkpointer=InMemorySaver())
-
-if __name__ == "__main__":
-    config = {"configurable": {"thread_id": "thread001"}}
-    stream_input = {"messages": [{"role": "user", "content": "请帮我登记一下信息"}]}
-    while True:
-        stream = graph.stream_events(stream_input, config=config, version="v3")
-        if not stream.interrupted:
-            print(stream.output); break
-        info = stream.interrupts[0].value            # 字符串或字典
-        stream_input = Command(resume=input(f"[系统] {info}\n[用户]: ").strip())
-```
-
-以上代码运行后结果如下：
-
-![image.png](/langgraph/images/ch7-hitl-02.jpg)
 
 以上代码注意如下几点：
 
@@ -242,132 +77,11 @@ interrupt 解锁的**核心能力是"暂停并等待外部输入"**，据此可�
 
 案例：电商退款操作属于高风险动作，执行前必须暂停让人工审批。
 
-```python
-"""审批（approve/reject）：interrupt 收集输入，条件边判断 是/否/其他"""
-from typing import TypedDict
-from langgraph.checkpoint.memory import InMemorySaver
-from langgraph.graph import StateGraph, START, END
-from langgraph.types import interrupt, Command
-
-class State(TypedDict):
-    refund_detail: str
-    status: str
-    approval_answer: str
-
-def approval_node(state: State) -> dict:
-    decision = interrupt({"question": "是否批准这笔退款？请回复[是/否]", "detail": state["refund_detail"]})
-    return {"approval_answer": str(decision).strip()}
-
-def proceed_node(state: State) -> dict:
-    return {"status": "已批准，退款已执行"}
-
-def cancel_node(state: State) -> dict:
-    return {"status": "已拒绝，退款已取消"}
-
-def route_approval(state: State) -> str:
-    answer = state.get("approval_answer", "")
-    if answer == "是":
-        return "proceed"
-    if answer == "否":
-        return "cancel"
-    return "approval"      # 其它输入 → 回跳重新审批
-
-builder = StateGraph(State)
-builder.add_node("approval", approval_node)
-builder.add_node("proceed", proceed_node)
-builder.add_node("cancel", cancel_node)
-builder.add_edge(START, "approval")
-builder.add_conditional_edges("approval", route_approval,
-                              {"approval": "approval", "proceed": "proceed", "cancel": "cancel"})
-builder.add_edge("proceed", END)
-builder.add_edge("cancel", END)
-graph = builder.compile(checkpointer=InMemorySaver())
-
-if __name__ == "__main__":
-    config = {"configurable": {"thread_id": "thread001"}}
-    stream_input = {"refund_detail": "退款 500 元至订单 ORD001", "status": "", "approval_answer": ""}
-    while True:
-        stream = graph.stream_events(stream_input, config=config, version="v3")
-        if not stream.interrupted:
-            print(stream.output); break
-        stream_input = Command(resume=input(f"[系统] {stream.interrupts[0].value}\n[用户]: ").strip())
-```
-
-以上代码运行后直接输入“是/否”，可以进行对话操作。
-
-![image.png](/langgraph/images/ch7-hitl-03.jpg)
-
 ### **7.4.2. 审核并编辑内容**
 
 这种模式适合"纠正 LLM、补充信息、调整措辞"等场景，LLM 先出草稿，人把关后再进入后续流程。
 
 案例：客服回复由 LLM 生成草稿后，需人工审核修改才能发出。
-
-```python
-"""审核并编辑内容：LLM 生成草稿 → interrupt 等待审核 → 通过/改稿/空输入重审"""
-from typing import TypedDict
-from langgraph.checkpoint.memory import InMemorySaver
-from langgraph.graph import StateGraph, START, END
-from langgraph.types import interrupt, Command
-from init_llm import deepseek_llm_flash
-
-class State(TypedDict):
-    question: str
-    reply: str
-    review_input: str
-
-def generate_reply(state: State) -> dict:
-    """LLM 生成回复草稿"""
-    response = deepseek_llm_flash.invoke(
-        [{"role": "user", "content": f"你是客服，用户问：{state['question']}，写一句礼貌的回复。"}])
-    return {"reply": response.content[0]["text"]}
-
-def review_reply(state: State) -> dict:
-    """interrupt 收集审核输入：通过 / 修改后的完整文案 / 空（重审）"""
-    edited = interrupt({"question": "请审核回复：输入[通过]采用原稿，或输入修改后的完整文案，空输入重新询问",
-                        "待审核草稿": state["reply"]})
-    return {"review_input": edited.strip()}
-
-def apply_original(state: State) -> dict:
-    return {"review_input": ""}
-
-def apply_edited(state: State) -> dict:
-    return {"reply": state["review_input"], "review_input": ""}
-
-def route_review(state: State) -> str:
-    edited = state.get("review_input", "")
-    if edited == "通过":
-        return "apply_original"
-    if edited:
-        return "apply_edited"
-    return "review_reply"      # 空输入 → 重新审核
-
-builder = StateGraph(State)
-for name, fn in [("generate_reply", generate_reply), ("review_reply", review_reply),
-                 ("apply_original", apply_original), ("apply_edited", apply_edited)]:
-    builder.add_node(name, fn)
-builder.add_edge(START, "generate_reply")
-builder.add_edge("generate_reply", "review_reply")
-builder.add_conditional_edges("review_reply", route_review,
-                              {"review_reply": "review_reply", "apply_original": "apply_original",
-                               "apply_edited": "apply_edited"})
-builder.add_edge("apply_original", END)
-builder.add_edge("apply_edited", END)
-graph = builder.compile(checkpointer=InMemorySaver())
-
-if __name__ == "__main__":
-    config = {"configurable": {"thread_id": "review-hitl-1"}}
-    stream_input = {"question": "我的订单三天没发货了", "reply": "", "review_input": ""}
-    while True:
-        stream = graph.stream_events(stream_input, config=config, version="v3")
-        if not stream.interrupted:
-            print(stream.output); break
-        stream_input = Command(resume=input(f"[系统] {stream.interrupts[0].value}\n[审核员]: ").strip())
-```
-
-以上代码运行后，输入随意的内容作为新的回复内容。
-
-![image.png](/langgraph/images/ch7-hitl-04.jpg)
 
 ### **7.4.3. 校验人工输入**
 
@@ -384,90 +98,6 @@ if __name__ == "__main__":
 案例：问卷系统并行收集多个字段（城市、年龄），每个字段一个节点、各 interrupt 一次。
 两个并行节点会同时暂停，产生两个待处理中断；恢复时用 **resume map ({interrupt\_id: 值})** 一次性把每个响应配对到正确的中断。
 
-```python
-from typing import Annotated, TypedDict
-import operator
-
-from langgraph.checkpoint.memory import InMemorySaver
-from langgraph.graph import StateGraph, START, END
-from langgraph.types import interrupt, Command
-
-class State(TypedDict):
-    """图状态：收集结果列表（用 operator.add 累加）"""
-    results: Annotated[list[str], operator.add]
-
-def ask_city(state: State) -> dict:
-    """节点 A：询问城市"""
-    city = interrupt("问题A：您所在的城市是？")
-    return {"results": [f"城市={city}"]}
-
-def ask_age(state: State) -> dict:
-    """节点 B：询问年龄"""
-    age = interrupt("问题B：您的年龄是？")
-    return {"results": [f"年龄={age}"]}
-
-# ============================================================
-# 构建图（两个节点从 START 并行出发，带 Checkpointer）
-# ============================================================
-builder = StateGraph(State)
-builder.add_node("ask_city", ask_city)
-builder.add_node("ask_age", ask_age)
-
-builder.add_edge(START, "ask_city")
-builder.add_edge(START, "ask_age")
-builder.add_edge("ask_city", END)
-builder.add_edge("ask_age", END)
-
-graph = builder.compile(checkpointer=InMemorySaver())
-
-def get_user_input(interrupt_info) -> str:
-    """根据中断信息向用户提问并读取输入（通用：字符串/字典都行）"""
-    if isinstance(interrupt_info, str):
-        return input(f"\n[系统]: {interrupt_info}\n[用户]: ").strip()
-
-    # 字典场景：遍历所有键值对展示，原样返回输入
-    show_info = "\n".join(f"{k}:{v}" for k, v in interrupt_info.items())
-    return input(f"\n[系统]: {show_info}\n[用户]: ").strip()
-
-if __name__ == "__main__":
-    config = {"configurable": {"thread_id": "thread001"}}
-
-    stream_input: dict | Command = {"results": []}
-
-    while True:
-        # 1. 调用图，事件流驱动
-        stream = graph.stream_events(stream_input, config=config, version="v3")
-
-        # 2. 流式显示 LLM 回复
-        print("【LLM】", end="", flush=True)
-        for message in stream.messages:
-            for token in message.text:
-                if token.strip():
-                    print(token, end="", flush=True)
-        print()
-
-        # 3. 图没有中断，完整跑完
-        if not stream.interrupted:
-            final_state = stream.output
-            print(f"\n===== 最终 results：{final_state} =====")
-            break
-
-        # 4. 多个并行中断：逐个读取中断信息向用户提问，配对成 resume map
-        print(f"---- 本轮有 {len(stream.interrupts)} 个待处理中断 ----")
-        resume_map = {}
-        for i in stream.interrupts:
-            user_response = get_user_input(i.value)
-            # 用 i.id 作为键构建 resume map
-            resume_map[i.id] = user_response
-
-        # 5. 用 resume map 一次性恢复所有中断
-        stream_input = Command(resume=resume_map)
-```
-
-以上代码运行后，对每部分进行中断输入对应信息得到如下：
-
-![image.png](/langgraph/images/ch7-hitl-05.jpg)
-
 以上代码注意如下几点：
 
 1. 两个并行节点同时中断，stream.interrupts里有两个Interrupt。注意stream.interrupts 列表顺序不能保证稳定，所以交互式里逐个展示、逐一回答，用 interrupt.id 作为 resume map 的键配对，绝不能用列表索引硬编码。
@@ -481,60 +111,6 @@ interrupt() 不仅能放在图节点里，还能直接放进 **@tool 装饰的�
 这种模式适用于需要"每次执行工具前都人工确认"的场景：发邮件、扣款、下单、删除数据等高风险操作。
 
 案例：发送邮件前需人工审批。
-
-```python
-"""工具内中断：在 @tool 函数体内调用 interrupt()，工具执行到一半暂停等待审批"""
-from langchain_core.tools import tool
-from langgraph.checkpoint.memory import InMemorySaver
-from langgraph.graph import StateGraph, START, END, MessagesState
-from langgraph.prebuilt import ToolNode
-from langgraph.types import interrupt, Command
-from init_llm import deepseek_llm_flash
-
-@tool
-def send_email(to: str, subject: str, body: str) -> str:
-    """发送邮件给收件人。当用户要发送邮件时使用。"""
-    # 暂停：把审批信息抛给人工；恢复后 response 是审批人的输入
-    response = interrupt({
-        "action": "send_email", "收件人": to, "主题": subject, "内容": body,
-        "question": "请审批发送这封邮件：[approve] 发送 / [其它任意内容] 取消",
-    })
-    if response == "approve":
-        print(f"[send_email] 已发送 → {to} / {subject}")
-        return f"邮件已发送给 {to}（主题：{subject}）"
-    return "邮件已取消发送"
-
-tools = [send_email]
-model = deepseek_llm_flash.bind_tools(tools)
-
-def agent(state: MessagesState) -> dict:
-    """LLM 决定调用工具还是直接回答"""
-    return {"messages": [model.invoke(state["messages"])]}
-
-def should_continue(state: MessagesState):
-    return "tools" if state["messages"][-1].tool_calls else END
-
-builder = StateGraph(MessagesState)
-builder.add_node("agent", agent)
-builder.add_node("tools", ToolNode(tools))
-builder.add_edge(START, "agent")
-builder.add_conditional_edges("agent", should_continue, ["tools", END])
-builder.add_edge("tools", "agent")
-graph = builder.compile(checkpointer=InMemorySaver())
-
-if __name__ == "__main__":
-    config = {"configurable": {"thread_id": "thread001"}}
-    stream_input = {"messages": [{"role": "user", "content": "给 alice@example.com 发邮件，主题'项目会议'，内容'明天下午3点开会'"}]}
-    while True:
-        stream = graph.stream_events(stream_input, config=config, version="v3")
-        if not stream.interrupted:
-            print(stream.output["messages"][-1].content); break
-        stream_input = Command(resume=input(f"[系统] {stream.interrupts[0].value}\n[审批人]: ").strip())
-```
-
-以上代码后，输入“approve”，运行结果如下：
-
-![image.png](/langgraph/images/ch7-hitl-06.jpg)
 
 ## 7.5. **interrupt使用规则**
 

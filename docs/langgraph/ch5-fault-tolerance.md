@@ -18,8 +18,6 @@ LangGraph 为**节点级容错**提供了三种可组合的机制：**重试**�
 
 它们按固定顺序协作：节点执行时可能被超时中断(抛 NodeTimeoutError)；节点抛异常后,重试策略决定是否重试；重试耗尽后,错误处理器接管,执行对应路由。
 
-![image.png](/langgraph/images/ch5-fault-tolerance-01.jpg)
-
 ## 5.2. **重试策略（RetryPolicy）**
 
 ### **5.2.1. 重试策略配置参数**
@@ -29,61 +27,6 @@ LangGraph 为**节点级容错**提供了三种可组合的机制：**重试**�
 在 **add\_node 时通过 retry\_policy 参数配置**。一个典型的场景：调用外部订单查询 API，偶尔因网络抖动返回 ConnectionError，配置重试后 LangGraph 会自动重试，业务代码无需自己写 try/except 循环。
 
 下面通过一个电商订单查询的案例演示 RetryPolicy 的基本用法。节点模拟调用不稳定的外部 API——前两次因网络问题失败，第三次成功。
-
-```python
-"""
-RetryPolicy :模拟不稳定的第三方订单查询 API
-业务场景：电商客服系统中，查询外部订单服务时偶尔因网络抖动失败，需要自动重试。
-"""
-from typing_extensions import TypedDict
-from langgraph.graph import StateGraph, START, END
-from langgraph.types import RetryPolicy
-
-class State(TypedDict):
-    """图状态：存储订单查询结果"""
-    result: str
-
-# 定义计数器模拟不稳定的外部服务（前2次失败，第3次成功）
-attempt_counter = 0
-
-def fetch_order_status(state: State) -> dict:
-    """模拟查询订单状态 —— 前2次调用失败，第3次成功"""
-    global attempt_counter
-    attempt_counter += 1
-    print(f"[节点执行] 第{attempt_counter}次尝试调用订单查询API...")
-
-    if attempt_counter < 3:
-        raise ConnectionError(f"订单服务连接失败 (第{attempt_counter}次)")
-
-    return {"result": f"查询成功: 订单:ORDxxx ,状态=已发货 (第{attempt_counter}次调用成功)"}
-
-# ============================================================
-# 构建图
-# ============================================================
-builder = StateGraph(State)
-builder.add_node(
-    "fetch_order_status",
-    fetch_order_status,
-    # 配置重试策略：最多3次，初始间隔0.5秒，退避因子2.0
-    retry_policy=RetryPolicy(
-        max_attempts=3,
-        initial_interval=0.5,
-        backoff_factor=2.0,
-    ),
-)
-builder.add_edge(START, "fetch_order_status")
-builder.add_edge("fetch_order_status", END)
-
-graph = builder.compile()
-
-if __name__ == "__main__":
-    result = graph.invoke({"result": ""})
-    print(f"最终结果: {result['result']}")
-```
-
-以上代码运行结果如下：
-
-![image.png](/langgraph/images/ch5-fault-tolerance-02.jpg)
 
 以上代码注意点如下：
 
@@ -132,57 +75,6 @@ retry\_on 接受一个 **Callable[[BaseException], bool]**，返回 True 表示�
 
 业务场景：支付服务中，对于"余额不足"这类业务异常不应重试（重试也不会成功），只有网络超时等临时性故障才重试。
 
-```python
-from typing_extensions import TypedDict
-from langgraph.graph import StateGraph, START, END
-from langgraph.types import RetryPolicy, default_retry_on
-
-# 自定义业务异常
-class InsufficientBalanceError(Exception):
-    """余额不足 —— 不应重试的业务异常"""
-    pass
-
-class State(TypedDict):
-    result: str
-
-def process_payment(state: State) -> dict:
-    """模拟支付处理 —— 对不同类型的异常采取不同的重试策略"""
-    print(f"[节点执行] 尝试处理支付...")
-    # 模拟：始终抛出余额不足（不应重试）
-    raise InsufficientBalanceError("账户余额不足，无法完成支付")
-
-def custom_retry_on(exc: BaseException) -> bool:
-    """自定义重试判断：余额不足不重试，其他异常沿用默认策略"""
-    if isinstance(exc, InsufficientBalanceError):
-        return False  # 不重试
-    return default_retry_on(exc)
-
-# ============================================================
-# 构建图
-# ============================================================
-builder = StateGraph(State)
-builder.add_node(
-    "process_payment",
-    process_payment,
-    retry_policy=RetryPolicy(
-        max_attempts=3,
-        retry_on=custom_retry_on,
-    ),
-)
-builder.add_edge(START, "process_payment")
-builder.add_edge("process_payment", END)
-
-graph = builder.compile()
-
-if __name__ == "__main__":
-    result = graph.invoke({"result": ""})
-    print(f"结果: {result['result']}")
-```
-
-以上代码运行结果如下：
-
-![image.png](/langgraph/images/ch5-fault-tolerance-03.jpg)
-
 以上代码注意如下几点：
 
 1. **default\_retry\_on** 是内置的默认重试判断函数:传入异常,返回 True 表示该异常应重试。它是 RetryPolicy 中 retry\_on 参数的默认值。
@@ -200,47 +92,6 @@ TimeoutPolicy 正是为此设计的。它可以设定**单次节点执行的最�
 
 业务：调用第三方支付接口，设置2秒硬超时,当一个节点执行超过2秒时就抛出NodeTimeoutError异常。
 
-```python
-import asyncio
-from typing_extensions import TypedDict
-from langgraph.graph import StateGraph, START, END
-from langgraph.types import TimeoutPolicy
-
-class State(TypedDict):
-    result: str
-
-async def call_payment_api(state: State) -> dict:
-    """模拟调用支付API —— 耗时过长触发 run_timeout"""
-    print("[节点执行] 开始调用支付网关API...")
-    # 模拟耗时操作，远超设定的2秒超时时间
-    await asyncio.sleep(10)
-    return {"result": "支付成功"}
-
-# ============================================================
-# 构建图
-# ============================================================
-builder = StateGraph(State)
-builder.add_node(
-    "call_payment_api",
-    call_payment_api,
-    timeout=TimeoutPolicy(run_timeout=2),  # 2秒硬超时
-)
-builder.add_edge(START, "call_payment_api")
-builder.add_edge("call_payment_api", END)
-
-graph = builder.compile()
-
-async def main():
-    result = await graph.ainvoke({"result": ""})
-    print(f"结果: {result['result']}")
-
-asyncio.run(main())
-```
-
-以上代码运行后结果如下：
-
-![image.png](/langgraph/images/ch5-fault-tolerance-04.jpg)
-
 以上代码注意如下几点：
 
 1. 注意图的调用必须使用 **graph.ainvoke()（异步调用）**，因为超时仅支持异步节点。
@@ -254,63 +105,7 @@ asyncio.run(main())
 
 idle\_timeout 与 run\_timeout 不同：它不是从开始算起，而是从"**节点最后一次发出进度信号**"算起，只要节点在持续产生进度（如 LLM 持续输出 token），时钟就会不断重置。
 
-```python
-import asyncio
-from typing_extensions import TypedDict
-from langgraph.graph import StateGraph, START, END
-from langgraph.types import TimeoutPolicy
-
-class State(TypedDict):
-    result: str
-
-async def slow_llm_call(state: State) -> dict:
-    """
-    模拟LLM调用:先输出一部分，然后长时间无响应。
-    idle_timeout会在第一次输出后重置时钟，但第二次长时间无输出时触发。
-    """
-    print("[节点执行] 开始调用LLM...")
-
-    # 模拟LLM卡住了，长时间无输出（超过idle_timeout的3秒）
-    print("LLM卡住了，等待中...")
-    await asyncio.sleep(10)
-    return {"result": "生成完成"}
-
-# ============================================================
-# 构建图
-# ============================================================
-builder = StateGraph(State)
-builder.add_node(
-    "slow_llm_call",
-    slow_llm_call,
-    timeout=TimeoutPolicy(run_timeout=20, idle_timeout=3),  # 3秒无进度则超时
-)
-builder.add_edge(START, "slow_llm_call")
-builder.add_edge("slow_llm_call", END)
-
-graph = builder.compile()
-
-async def main():
-    result = await graph.ainvoke({"result": ""})
-    print(f"结果: {result['result']}")
-
-asyncio.run(main())
-```
-
-以上代码运行结果如下：
-
-![image.png](/langgraph/images/ch5-fault-tolerance-05.jpg)
-
-以上代码运行注意如下几点：
-
 1. 该示例里 print 和 asyncio.sleep 都不产生进度信号,所以 idle 时钟从节点开始就持续计时:前 1 秒(两次 sleep(0.5)) + 后续 sleep(10) 的前 2 秒,累计满 3 秒触发超时。空闲时钟从最后一次进度信号开始累积计算，前面的子任务调度等行为会重置时钟。在默认的refresh\_on="auto"模式下，以下行为会**重置空闲时钟**：
-
-```text
-a.状态写入
-b.流式输出
-c.子任务调度
-d.运行时 stream-writer 调用
-e.节点或其子节点发出的任何 LangChain 回调事件（LLM tokens、工具调用、链开始/结束等）
-```
 
 2. 最后的asyncio.sleep(10)中，3秒内没有任何进度信号（如子任务调度、流式输出等），到达空闲超时上限。
 3. idle\_timeout 和 run\_timeout 可以同时配置，哪个先到就触发哪个。
@@ -318,57 +113,6 @@ e.节点或其子节点发出的任何 LangChain 回调事件（LLM tokens、工
 ### **5.3.3. 超时与重试组合**
 
 超时和重试可以组合在一起配置，即：超时后自动重试，每次重试都重置超时时钟。
-
-```python
-import asyncio
-
-from typing_extensions import TypedDict
-from langgraph.graph import StateGraph, START, END
-from langgraph.types import RetryPolicy, TimeoutPolicy
-
-class State(TypedDict):
-    """图状态：存储订单查询结果"""
-    result: str
-
-# 定义计数器统计次数
-attempt_counter = 0
-
-async def fetch_order_status(state: State) -> dict:
-    """模拟查询订单状态"""
-    global attempt_counter
-    attempt_counter += 1
-    print(f"[节点执行] 第{attempt_counter}次尝试调用订单查询API...")
-
-    if attempt_counter < 4:
-        await asyncio.sleep(5)
-
-    return {"result": f"查询成功: 订单:ORDxxx ,状态=已发货 (第{attempt_counter}次调用成功)"}
-
-# ============================================================
-# 构建图
-# ============================================================
-builder = StateGraph(State)
-builder.add_node(
-    "fetch_order_status",
-    fetch_order_status,
-
-    # 配置超时策略：2秒内未完成则超时
-    timeout=TimeoutPolicy(run_timeout=2),  # 2秒内未完成则超时
-
-    # 配置重试策略：最多3次，初始间隔0.5秒，退避因子2.0
-    retry_policy=RetryPolicy(max_attempts=3),
-)
-builder.add_edge(START, "fetch_order_status")
-builder.add_edge("fetch_order_status", END)
-
-graph = builder.compile()
-
-async def main():
-    result = await graph.ainvoke({"result": ""})
-    print(f"最终结果: {result['result']}")
-
-asyncio.run(main())
-```
 
 以上代码中配置超时策略为2s，重试策略为3次。attempt\_counter ​< 4 意味着前 3 次尝试(attempt=1,2,3)都会 sleep(5) 触发 2 秒超时,而 max\_attempts=3 只有 3 次尝试机会,所以 3 次全超时后最终抛出 NodeTimeoutError。若把条件改成 attempt\_counter ​< 3,则前 2 次超时、第 3 次(最后一次)直接成功返回。
 
@@ -379,81 +123,6 @@ asyncio.run(main())
 错误处理器是一个在**节点失败且重试耗尽后执行的函数**。它接收当前状态和 NodeError（包含失败节点名和异常对象），可以**更新状态**或通过 **Command 路由**到其他节点。
 
 下面通过支付扣款的案例演示错误处理用法：支付节点抛异常 → 重试策略不匹配该异常类型 → 错误处理器接管 → 记录失败信息 + 路由到通知节点。
-
-```python
-from typing_extensions import TypedDict
-from langgraph.graph import StateGraph, START, END
-from langgraph.errors import NodeError
-from langgraph.types import Command, RetryPolicy
-
-class State(TypedDict):
-    order_id: str # 订单ID
-    status: str # 订单状态
-    message: str # 订单状态描述
-
-def charge_payment(state: State) -> dict:
-    """支付扣款节点，模拟支付网关超时，始终失败"""
-    print(f"[charge_payment] 尝试扣款, 订单={state['order_id']}")
-    raise RuntimeError("支付网关连接超时") # 主动抛出异常，中断流程
-
-def success(state: State) -> dict:
-    """成功节点，模拟支付成功"""
-    print(f"[success] 订单{state['order_id']}支付成功")
-    return {"status": "支付成功"}
-
-def payment_error_handler(state: State, error: NodeError) -> Command:
-    """
-    支付错误处理器，在重试耗尽后执行。
-    记录失败原因等状态，然后路由到通知节点。
-    error: NodeError 包含 node（失败节点名）和 error（异常对象）
-    """
-    print(f"[error_handler] 节点 '{error.node}' 失败: {error.error}")
-    return Command(
-        update={
-            "status": "支付失败",
-            "message": f"扣款失败，已记录: {error.error}",
-        },
-        goto="notify_user",
-    )
-
-def notify_user(state: State) -> dict:
-    """通知用户节点 —— 发送支付失败通知"""
-    print(f"[notify_user] 发送通知: 订单{state['order_id']}支付失败")
-    return {"status": "已通知用户"}
-
-# ============================================================
-# 构建图
-# ============================================================
-builder = StateGraph(State)
-builder.add_node(
-    "charge_payment",
-    charge_payment,
-    retry_policy=RetryPolicy(
-        max_attempts=2,
-        retry_on=RuntimeError # 本身RuntimeError不会重试，这里设置重试，重试2次后失败，执行error_handler
-    ),
-    error_handler=payment_error_handler,
-)
-builder.add_node("notify_user", notify_user)
-builder.add_node("success", success)
-
-builder.add_edge(START, "charge_payment")
-builder.add_edge("charge_payment", "success")
-builder.add_edge("success", END)
-
-# charge_payment 通过 Command goto 路由，不需要显式边
-builder.add_edge("notify_user", END)
-
-graph = builder.compile()
-
-if __name__ == "__main__":
-    result = graph.invoke({"order_id": "ORD-xxx", "status": "", "message": ""})
-    print(f"最终状态: {result}")
-```
-
-以上代码运行结果如下：
-
-![image.png](/langgraph/images/ch5-fault-tolerance-06.jpg)
 
 以上代码注意如下几点：
 
@@ -469,120 +138,8 @@ set\_node\_defaults 可以一次性**设置图级别的默认 retry\_policy、ti
 
 业务场景：客服工单系统中，**所有节点共享相同的重试策略和超时策略**，外加一个**全局默认的错误处理器**，个别节点可以按需覆盖。
 
-```python
-import asyncio
-from typing_extensions import TypedDict
-from langgraph.graph import StateGraph, START, END
-from langgraph.errors import NodeError
-from langgraph.types import RetryPolicy, TimeoutPolicy, Command
-
-class State(TypedDict):
-    ticket_id: str # 工单ID
-    status: str # 工单状态
-
-# ---- 全局默认错误处理器 ----
-async def default_error_handler(state: State, error: NodeError) -> dict:
-    """图级默认：任何未单独配置 error_handler 的节点失败时执行"""
-    print(f"  [默认错误处理] 节点 '{error.node}' 失败: {error.error}")
-    return {"status": f"工单处理失败，执行错误节点：{error.node}，错误信息: {error.error}"}
-
-# ---- 特定节点的自定义错误处理器（会覆盖默认） ----
-async def charge_error_handler(state: State, error: NodeError) -> Command:
-    """扣款节点专用：失败时发起退款补偿，而非简单标记失败"""
-    print(f"[扣款专用错误处理] 发起退款补偿: {error.error}")
-    return Command(
-        update={"status": "已退款"},
-        goto="finalize",
-    )
-
-# ---- 节点函数 ----
-async def classify_ticket(state: State) -> dict:
-    """分类工单"""
-    print(f"[classify_ticket] 分类工单={state['ticket_id']}")
-    # 模拟TK-002 抛出异常，走全局默认错误处理器
-    if state["ticket_id"] == "TK-002":
-        raise RuntimeError("工单分类失败，异常：余额不足")
-    return {"status": "已分类"}
-
-async def charge_fee(state: State) -> dict:
-    """收费：模拟失败"""
-    print(f"[charge_fee] 收取服务费...")
-    raise RuntimeError("支付网关超时")
-
-async def finalize(state: State) -> dict:
-    """完成处理"""
-    print(f"[finalize] 工单处理完毕")
-    return {"status": state.get("status", "") + "，已完结"}
-
-# ============================================================
-# 构建图 —— 使用 set_node_defaults 统一配置
-# ============================================================
-builder = StateGraph(State)
-
-# 先设置全局默认值（超时仅适用于异步节点）
-builder.set_node_defaults(
-    # 全局默认值：所有节点共享的重试策略和超时策略
-    retry_policy=RetryPolicy(max_attempts=2),
-    # 全局默认值：所有节点共享的超时策略
-    timeout=TimeoutPolicy(run_timeout=30),
-    # 全局默认值：所有节点共享的错误处理器
-    error_handler=default_error_handler,  # 全局默认错误处理器
-)
-
-# 注册节点，classify 使用默认 error_handler
-builder.add_node("classify_ticket", classify_ticket)
-
-# charge_fee 使用自己专用的 error_handler（覆盖默认）
-builder.add_node(
-    "charge_fee",
-    charge_fee,
-    error_handler=charge_error_handler,
-)
-
-builder.add_node("finalize", finalize)
-
-builder.add_edge(START, "classify_ticket")
-builder.add_edge("classify_ticket", "charge_fee")
-builder.add_edge("charge_fee", "finalize")
-builder.add_edge("finalize", END)
-
-graph = builder.compile()
-
-png_data = graph.get_graph().draw_mermaid_png()
-with open("ticket_graph.png", "wb") as f:
-    f.write(png_data)
-print("图片已保存到 ticket_graph.png")
-
-async def main():
-    result = await graph.ainvoke({"ticket_id": "TK-001", "status": ""})
-    print(f"最终状态: {result}")
-
-    print("="*100)
-
-    result = await graph.ainvoke({"ticket_id": "TK-002", "status": ""})
-    print(f"最终状态: {result}")
-
-asyncio.run(main())
-```
-
-以上代码运行结果如下：
-
-![image.png](/langgraph/images/ch5-fault-tolerance-07.jpg)
-
 以上代码需要注意如下几点：
 
 1. set\_node\_defaults设置了全局的retry\_policy、timeout和error\_handler。classify\_ticket 节点没有单独配置，所以使用全局默认。该错误处理可以直接返回dict表示出现错误直接更新错误就中断，也可以返回Command指定跳转到哪些节点。
 2. charge\_fee在add\_node时传入了自己的error\_handler=charge\_error\_handler，覆盖了全局默认的 default\_error\_handler，该错误处理返回Command会路由到finalize节点。
 3. **默认值在compile()时解析**，因此set\_node\_defaults和add\_node的调用顺序不影响结果。
-4. 节点级（自定义）配置始终优先于图级默认值。以下示例中，step\_a 使用默认处理器，step\_b 使用自定义处理器：
-
-```python
-   graph = (
-       StateGraph(State)
-       .set_node_defaults(error_handler=default_error_handler)
-       .add_node("step_a", step_a)  # 使用 default_error_handler
-       .add_node("step_b", step_b, error_handler=custom_error_handler) # 使用 custom_error_handler
-       .add_edge(START, "step_a")
-       .compile()
-   )
-```

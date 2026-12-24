@@ -1,6 +1,6 @@
 > 来源：https://cloud.fynote.com/share/d/IyAJ0qZI0  
 > 抓取时间：2026-11-11  
-> 说明：枫叶云笔记原文导出为 Markdown，图片为远程链接。
+> 说明：枫叶云笔记原文导出；已删除全部代码与运行结果截图，仅保留文字笔记。
 
 # 1. **LangChain介绍**
 
@@ -90,28 +90,6 @@ LangChain优化了结构化内容生成流程，通过提示模板和输出解�
 
 ### **1.4.1. python环境准备**
 
-LangChain 1.2版本要求Python版本为3.10+以上，这里我们使用anconda 来创建和管理python环境，这里默认大家已经安装好了anconda(也可以安装minicoda)，本课程使用python环境为3.13.11版本，按照如下方式创建python3.13环境：
-
-```bash
-#创建一个名为langchain_v1.2的环境，指定Python版本是3.13.11
-conda create --name langchain_v1.2 python=3.13.11
-
-#查看anconda安装好的python环境
-conda env list
-langchain_v1.2           D:\ProgramData\miniconda3\envs\langchain_v1.2
-
-#在命令行窗口切换到某python环境
-conda activate langchain_v1.2
-(langchain_v1.2) C:\Users\wubai>python -V
-Python 3.13.11
-
-#在命令行退出当前python环境
-conda deactivate langchain_v1.2
-
-#删除一个已有的anconda管理的python环境
-conda remove --name langchain_v1.2 --all
-```
-
 ### **1.4.2. 创建项目及配置**
 
 创建好Python环境后，创建python项目并指定python环境，同时把基本的配置文件配置好。按照如下步骤进行设置。
@@ -120,21 +98,9 @@ conda remove --name langchain_v1.2 --all
 
 在IDEA中创建Langchainv12Project项目并指定python环境为“langchain\_v1.2”。
 
-![image.png](/langchain/images/ch1-intro-01.jpg)
-
-![image.png](/langchain/images/ch1-intro-02.jpg)
-
 **2) 安装必要依赖**
 
 想要正常使用LangChain还需要在该环境中安装如下依赖。
-
-```bash
-# 切换conda环境
-conda activate langchain_v1.2
-
-#安装依赖
-python -m pip install langchain==1.2.0  langchain-deepseek==1.0.1  dotenv==0.9.9 -i https://pypi.tuna.tsinghua.edu.cn/simple
-```
 
 注意：langchain-deepseek 是使用deepseek 大模型必要依赖，dotenv是从项目根目录.env文件中加载自定义环境变量必要依赖。
 
@@ -142,111 +108,14 @@ python -m pip install langchain==1.2.0  langchain-deepseek==1.0.1  dotenv==0.9.9
 
 在项目根目录下创建“.env”文件并写入如下内容，该文件中后续配置一些大模型的API\_KEY和BASE\_URL。
 
-```bash
-DEEPSEEK_API_KEY=sk-xxxx
-DEEPSEEK_BASE_URL=https://api.deepseek.com
-```
-
 **4) 创建“env_**utils.py****”文件**
 
 该文件中通过dotenv加载并获取.env文件中配置的环境变量，后续方便在项目中使用这些环境变量配置的值。
-
-```python
-import os
-
-from dotenv import load_dotenv
-
-# override=True 确保.env文件优先
-load_dotenv(override=True)
-
-# 从环境变量读取配置
-DEEPSEEK_API_KEY = os.getenv("DEEPSEEK_API_KEY")
-DEEPSEEK_BASE_URL = os.getenv("DEEPSEEK_BASE_URL")
-```
 
 **5) 创建“my_**llm.py****”文件**
 
 该文件后续会创建各种大模型，方便在项目中使用。如下，创建deepseek LLM。
 
-```python
-from langchain_deepseek import ChatDeepSeek
-
-from env_utils import DEEPSEEK_API_KEY, DEEPSEEK_BASE_URL
-
-# 创建DeepSeek LLM
-deepseek_llm = ChatDeepSeek(
-    api_key=DEEPSEEK_API_KEY,
-    api_base=DEEPSEEK_BASE_URL,
-    model="deepseek-chat",
-)
-```
-
 ### **1.4.3. 快速上手案例-Agent查询天气**
 
 该案例中使用langchain创建agent，该agent可以调用查询天气工具进行天气查询，天气查询工具通过代码模拟生成。
-
-quick_start.py 代码如下：
-
-```python
-from langchain.agents import create_agent
-
-from my_llm import deepseek_llm
-
-def get_weather(city: str) -> str:
-    # 模拟天气查询
-    """获取给定城市的天气。"""
-    return f"{city} 天气晴朗！"
-
-# 创建Agent
-agent = create_agent(
-    model=deepseek_llm,
-    tools=[get_weather],
-    system_prompt="你是一个助手，你可以查询城市的天气。",
-)
-
-# 调用Agent
-resp = agent.invoke(
-    {"messages": [{"role": "user", "content": "查询北京的天气"}]}
-)
-
-print(resp)
-```
-
-以上代码运行结果如下：
-
-```text
-{'messages': [
-	HumanMessage(
-		content='查询北京的天气',
-		additional_kwargs={},
-		response_metadata={},
-		id='ead4d302-a74e-4bab-9a3e-35a6233ed4c7'
-		),
-
-	AIMessage(
-		content='我来帮您查询北京的天气。',
-		additional_kwargs={'refusal': None},
-		response_metadata={'token_usage': {'completion_tokens': 50, 'prompt_tokens': 309, 'total_tokens': 359, 'completion_tokens_details': None, 'prompt_tokens_details': {'audio_tokens': None, 'cached_tokens': 256}, 'prompt_cache_hit_tokens': 256, 'prompt_cache_miss_tokens': 53}, 'model_provider': 'deepseek', 'model': 'deepseek-chat', 'system_fingerprint': 'fp_eaab8d114b_prod0820_fp8_kvcache', 'id': '222ab7cd-7984-479f-ae03-659aff0355b4', 'finish_reason': 'tool_calls', 'logprobs': None},
-		id='lc_run--019b9785-13e6-7d52-b947-41bf1a1e33dd-0',
-		tool_calls=[{'name': 'get_weather', 'args': {'city': '北京'}, 'id': 'call_00_Y1R8gZcaaQ4IXPqKfUUBns4G', 'type': 'tool_call'}],
-		invalid_tool_calls=[],
-		usage_metadata={'input_tokens': 309, 'output_tokens': 50, 'total_tokens': 359, 'input_token_details': {'cache_read': 256}, 'output_token_details': {}}
-		),
-
-	ToolMessage(
-		content='北京 天气晴朗！',
-		name='get_weather',
-		id='6f3a21fd-cb05-4b3b-9fca-f1584d78ad01',
-		tool_call_id='call_00_Y1R8gZcaaQ4IXPqKfUUBns4G'
-		),
-
-	AIMessage(
-		content='根据查询结果，北京今天的天气是晴朗的！',
-		additional_kwargs={'refusal': None},
-		response_metadata={'token_usage': {'completion_tokens': 11, 'prompt_tokens': 381, 'total_tokens': 392, 'completion_tokens_details': None, 'prompt_tokens_details': {'audio_tokens': None, 'cached_tokens': 320}, 'prompt_cache_hit_tokens': 320, 'prompt_cache_miss_tokens': 61}, 'model_provider': 'deepseek', 'model': 'deepseek-chat', 'system_fingerprint': 'fp_eaab8d114b_prod0820_fp8_kvcache', 'id': '9c667481-e7af-4169-88ad-2b71c530a395', 'finish_reason': 'stop', 'logprobs': None},
-		id='lc_run--019b9785-1f25-7881-abb9-656577b5ab60-0',
-		tool_calls=[],
-		invalid_tool_calls=[],
-		usage_metadata={'input_tokens': 381, 'output_tokens': 11, 'total_tokens': 392, 'input_token_details': {'cache_read': 320}, 'output_token_details': {}})
-]}
-```

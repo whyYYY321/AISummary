@@ -36,62 +36,6 @@ LangGrap中长期记忆通过存储（Store）组件来实现，Store允许你�
 
 Store存储支持基本的**put**（写入）、**get**（读取）、**search**（搜索）操作，如下案例中演示基于内存store存储的基本操作。
 
-```python
-"""
-Store 基础操作演示
-"""
-import uuid
-from langgraph.store.memory import InMemoryStore
-
-# 创建内存型 Store
-store = InMemoryStore()
-
-if __name__ == "__main__":
-    # 1. 定义命名空间 —— 元组格式，建议包含用户ID和分类
-    user_id = "user_001"
-    namespace = (user_id, "memories")
-
-    # 2. 存入一条记忆 —— put(namespace, key, value)
-    memory_id = str(uuid.uuid4())
-    store.put(namespace, memory_id, {"food_preference": "不吃辣，喜欢清淡口味"})
-
-    # 存入第二条记忆
-    memory_id_2 = str(uuid.uuid4())
-    store.put(namespace, memory_id_2, {"allergy": "花生过敏"})
-
-    # 3. 读取单条记忆 —— get(namespace, key)
-    item = store.get(namespace, memory_id)
-    print("item:", item)
-    print(f"    namespace: {item.namespace}")
-    print(f"    key: {item.key}")
-    print(f"    value: {item.value}")
-
-    # 4. 搜索命名空间下的所有记忆 —— search(namespace_prefix)
-    # items = store.search(namespace)
-    items = store.search((user_id,))
-    print(f"\n【命名空间 {namespace} 下的所有记忆（共 {len(items)} 条）】")
-    for it in items:
-        print(f"  [{it.key}] {it.value}")
-
-    # 5. 删除一条记忆 —— delete(namespace, key)
-    store.delete(namespace, memory_id)
-    items_after = store.search(namespace)
-    print(f"\n【删除后剩余 {len(items_after)} 条】")
-    for it in items_after:
-        print(f"  [{it.key}] {it.value}")
-
-    # 6. 列出所有命名空间
-    # 在不同命名空间存入数据，方便演示
-    store.put(("user_001", "preferences"), "p1", {"theme": "dark", "language": "zh"})
-    store.put(("user_002", "memories"), "m1", {"note": "新用户"})
-    all_ns = store.list_namespaces()
-    print(f"\n【所有命名空间】{all_ns}")
-```
-
-以上代码运行结果如下：
-
-![image.png](/langgraph/images/ch4-store-01.jpg)
-
 以上代码注意如下几点：
 
 1. ("user\_001", "memories")是元组，元组的层级结构允许你用 ("user\_001",) 作为前缀匹配该用户的所有记忆类型，也可以精确匹配到 ("user\_001", "memories")。
@@ -100,16 +44,6 @@ if __name__ == "__main__":
 4. InMemoryStore 在进程重启后数据丢失，仅适合开发测试，**生产环境应使用持久化 Store**。
 5. store.search(ns) 默认 limit=10，最多返回 10 条；通过 limit 参数可以指定返回条数。
 6. namespace 设计建议
-	**命名空间决定了数据的隔离和检索方式**，设计得当可以避免很多后续问题：
-
-```text
-命名空间结构示例：
-("user_001", "memories")     ← 用户001的记忆
-("user_001", "preferences")  ← 用户001的偏好设置
-("user_001", "orders")       ← 用户001的订单历史
-("user_002", "memories")     ← 用户002的记忆
-("global", "faq")            ← 全局FAQ知识
-```
 
 namespace设计建议如下：
 
@@ -118,57 +52,6 @@ namespace设计建议如下：
 - 可以扩展到更多层级：("org\_1", "dept\_a", "projects")
 
 ### **4.3.2. 分页查询**
-
-当**命名空间中的数据量很大**时，需要通过分页来控制每次返回的数量：
-
-```python
-"""
-Store 分页查询演示
-"""
-from langgraph.store.memory import InMemoryStore
-
-store = InMemoryStore()
-
-if __name__ == "__main__":
-    ns = ("user_001", "logs")
-    # 存入 15 条模拟日志
-    for i in range(15):
-        store.put(ns, f"log_{i}", {"event": f"action_{i}", "result": "ok"})
-
-    # 默认limit是10，这里设置为100，查看是否返回所有条目
-    print(f"\n总条目数: {len(store.search(ns, limit=100))}")
-
-    # 分页查询：每页 5 条
-    page_size = 5
-    offset = 0
-    page_num = 1
-
-    while True:
-        # limit 是每页返回的条目数，offset 是偏移量，表示从第 offset 条开始返回
-        page = store.search(ns, limit=page_size, offset=offset)
-        if not page:
-            break
-        print(f"--- 第 {page_num} 页（limit={page_size}, offset={offset}）---")
-        for it in page:
-            print(f"  [{it.key}] {it.value}")
-        offset += page_size
-        page_num += 1
-
-    # 列出命名空间 —— 支持前缀过滤和深度控制
-    store.put(("user_001", "settings", "ui"), "s1", {"font": "large"})
-    store.put(("user_001", "settings", "notifications"), "s2", {"email": True})
-
-    # max_depth 控制返回的命名空间层级深度
-    ns_list = store.list_namespaces(prefix=("user_001",), max_depth=2)
-    print(f"\n【user_001 下前 2 层命名空间】{ns_list}")
-
-    ns_list = store.list_namespaces(prefix=("user_001",), max_depth=3)
-    print(f"\n【user_001 下前 3 层命名空间】{ns_list}")
-```
-
-以上代码运行结果如下：
-
-![image.png](/langgraph/images/ch4-store-02.jpg)
 
 以上代码注意如下几点：
 
@@ -185,8 +68,6 @@ if __name__ == "__main__":
 余弦相似度是一种**衡量两个向量方向相似程度的度量方法**，通过计算它们夹角的余弦值来评估相似性，广泛应用于文本分析、数据挖掘等领域‌。
 
 余弦相似度的**数学本质是向量空间模型中夹角的余弦值**，计算公式为两个向量的点积除以它们的模长乘积。对于n维向量A和B，公式可表示为：
-
-![image.png](/langgraph/images/ch4-store-03.jpg)
 
 其值范围在-1到1之间，1表示完全相同，-1表示完全相反，0表示无关。
 
@@ -205,71 +86,6 @@ if __name__ == "__main__":
 
 关于更多阿里云百炼提供的嵌入模型可以参考：<https://help.aliyun.com/zh/model-studio/embedding#ee47f9d186aa2>
 
-首先在对应的python环境中安装依赖：
-
-```python
-pip install langchain-community==0.4.2
-pip install dashscope
-"""
-Store 语义搜索
-"""
-import uuid
-
-from env_utils import DASHSCOPE_API_KEY
-from langchain_community.embeddings import DashScopeEmbeddings
-from langgraph.store.memory import InMemoryStore
-
-# 1. 初始化千问嵌入模型
-embed_model = DashScopeEmbeddings(
-    model="text-embedding-v1",
-    dashscope_api_key=DASHSCOPE_API_KEY,
-)
-
-# 先测一下嵌入维度（text-embedding-v1 输出 1536 维向量）
-test_vec = embed_model.embed_query("你好")
-
-dims = len(test_vec)
-
-print(f"嵌入维度: {dims}")
-
-# 2. 创建带语义索引的 Store，需要传入index 参数
-store = InMemoryStore(
-    index={
-        "embed": embed_model,       # 嵌入模型实例
-        "dims": dims,               # 向量维度，必须和模型输出一致
-        "fields": ["$"],            # 要嵌入的字段，"$" 表示所有 key 的 value 串成一条 JSON 一起嵌入
-    }
-)
-
-if __name__ == "__main__":
-    ns = ("user_001", "memories")
-
-    # 3. 存入中文用户偏好
-    store.put(ns, str(uuid.uuid4()), {"food_preference": "我喜欢吃川菜，尤其是麻辣火锅"})
-    store.put(ns, str(uuid.uuid4()), {"food_preference": "夏天最喜欢喝冰镇柠檬茶"})
-    store.put(ns, str(uuid.uuid4()), {"hobby": "周末喜欢去爬山和徒步"})
-    store.put(ns, str(uuid.uuid4()), {"food_preference": "喜欢清淡的粤菜，不爱吃辣"})
-
-    # 4. 语义搜索：按含义匹配，返回结果带 score
-    # 这里limit返回1表示找到最相关的条目
-    results = store.search(ns, query="用户喜欢吃什么辣的东西？", limit=1)
-    for item in results:
-        print(f"  score={item.score} | {item.value}")
-
-    results = store.search(ns, query="用户喜欢什么户外运动？", limit=1)
-    for item in results:
-        print(f"  score={item.score} | {item.value}")
-
-    # 5. 当不传 query 时，退化为普通列表查询（无 score）
-    all_items = store.search(ns)
-    for item in all_items:
-        print(f"key: {item.key}, value: {item.value}")
-```
-
-以上代码运行结果如下：
-
-![image.png](/langgraph/images/ch4-store-04.jpg)
-
 以上代码注意如下几点：
 
 1. 需要在env_utils.py文件中配置DASHSCOPE\_API\_KEY,可以通过“<https://bailian.console.aliyun.com/cn-beijing?tab=model#/api-key>” 获取apikey。
@@ -284,142 +100,6 @@ if __name__ == "__main__":
 
 如下案例构建的Graph通过 **builder.compile(store=store)** 将 Store 注入Graph图，**节点函数通过 Runtime 对象访问 Store**。
 
-```python
-"""
-Store 跨线程共享：在一个线程中存入偏好，另一个线程中读取
-"""
-from dataclasses import dataclass
-from typing import Annotated
-from operator import add
-from typing_extensions import TypedDict
-
-from langgraph.graph import StateGraph, START, END
-from langgraph.checkpoint.memory import InMemorySaver
-from langgraph.store.memory import InMemoryStore
-from langgraph.runtime import Runtime
-from langchain_core.messages import HumanMessage, AIMessage, AnyMessage
-
-# ============================================================
-# 1. 数据结构
-# ============================================================
-@dataclass
-class Context:
-    user_id: str
-
-class ChatState(TypedDict):
-    messages: Annotated[list[AnyMessage], add]
-
-# ============================================================
-# 2. 初始化
-# ============================================================
-store = InMemoryStore()
-checkpointer = InMemorySaver()
-
-# ============================================================
-# 3. 节点
-# ============================================================
-def save_preference(state: ChatState, runtime: Runtime[Context]):
-    """节点1：从用户消息中提取偏好，存入 Store"""
-    user_id = runtime.context.user_id
-    user_msg = state["messages"][-1].content
-
-    # 如果消息中包含"偏好"，则解析并存入 Store
-    if "偏好" in user_msg:
-        # 获取偏好后的内容存储在store中
-        preference = user_msg.split("偏好")[-1].strip() if "偏好" in user_msg else user_msg
-
-        # 存储偏好到 Store
-        runtime.store.put(
-            (user_id, "memories"),
-            "user_pref",
-            {"preference": preference},
-        )
-        return {"messages": [AIMessage(content=f"已记住你的偏好: {preference}")]}
-    return {"messages": [AIMessage(content="收到你的消息。")]}
-
-def greet_with_preference(state: ChatState, runtime: Runtime[Context]):
-    """节点2：从 Store 读取偏好，生成个性化问候"""
-    user_id = runtime.context.user_id
-    ns = (user_id, "memories")
-
-    # 读取该用户在 Store 中的所有记忆
-    if runtime.store:
-        items = runtime.store.search(ns)
-    else:
-        items = []
-
-    # 组装偏好信息
-    if items:
-        prefs = [item.value.get("preference", "") for item in items if "preference" in item.value]
-        pref_text = "\n".join(prefs)
-        greeting = f"你好！根据你的偏好：【{pref_text}】，为你推荐相关内容。"
-    else:
-        greeting = "你好，新用户！请告诉我你的偏好，我会记住的。"
-
-    return {"messages": [AIMessage(content=greeting)]}
-
-# ============================================================
-# 4. 构建图: START → save_preference → greet_with_preference → END
-# ============================================================
-builder = StateGraph(state_schema=ChatState, context_schema=Context)
-
-builder.add_node("save_preference", save_preference)
-builder.add_node("greet_with_preference", greet_with_preference)
-
-builder.add_edge(START, "save_preference")
-builder.add_edge("save_preference", "greet_with_preference")
-builder.add_edge("greet_with_preference", END)
-
-graph = builder.compile(checkpointer=checkpointer, store=store)
-
-# ============================================================
-# 5. 使用graph图
-# ============================================================
-if __name__ == "__main__":
-    # 场景1：user_001 设置偏好 (thread_1)
-    config1 = {"configurable": {"thread_id": "thread_1"}}
-
-    result1 = graph.invoke(
-        {"messages": [HumanMessage(content="我的偏好喜欢吃辣的")]},
-        config1,
-        context=Context(user_id="user_001"),
-    )
-
-    for msg in result1["messages"]:
-        msg.pretty_print()
-
-    print("*" * 100)
-
-    # 场景2：user_001 新会话 (thread_2),可以看到在 Store 跨线程中读取到偏好
-
-    config2 = {"configurable": {"thread_id": "thread_2"}}
-    result2 = graph.invoke(
-        {"messages": [HumanMessage(content="随便聊聊")]},
-        config2,
-        context=Context(user_id="user_001"),
-    )
-    for msg in result2["messages"]:
-        msg.pretty_print()
-
-    print("*" * 100)
-
-    # 场景3：user_002 在 thread_1 中，可以看到过往的State，但是Store中存储没有user_002的偏好
-    config3 = {"configurable": {"thread_id": "thread_1"}}
-    result3 = graph.invoke(
-        {"messages": [HumanMessage(content="你好")]},
-        config3,
-        context=Context(user_id="user_002"),
-    )
-    for msg in result3["messages"]:
-        msg.pretty_print()
-```
-
-以上代码运行结果如下：
-
-![image.png](/langgraph/images/ch4-store-05.jpg)
-
-![image.png](/langgraph/images/ch4-store-06.jpg)
-
 以上代码中注意如下几点：
 
 1. Runtime 是自动注入的，只要在**节点函数参数中声明 runtime: Runtime[Context]**，LangGraph 会在执行时自动注入，不需要在 add\_node 时做任何特殊处理。
@@ -431,140 +111,7 @@ if __name__ == "__main__":
 
 下面改造之前案例，使用PostgreStore存储Checkpoint和Store。
 
-```python
-"""
-Store 跨线程共享，使用PostgreSQL数据库存储用户偏好
-"""
-from dataclasses import dataclass
-from typing import Annotated
-from operator import add
-from typing_extensions import TypedDict
-
-from langgraph.graph import StateGraph, START, END
-from langgraph.checkpoint.postgres import PostgresSaver
-from langgraph.store.postgres import PostgresStore
-from langgraph.runtime import Runtime
-from langchain_core.messages import HumanMessage, AIMessage, AnyMessage
-
-# ============================================================
-# 1. 数据结构
-# ============================================================
-@dataclass
-class Context:
-    user_id: str
-
-class ChatState(TypedDict):
-    messages: Annotated[list[AnyMessage], add]
-
-# ============================================================
-# 2. 节点
-# ============================================================
-def save_preference(state: ChatState, runtime: Runtime[Context]):
-    user_id = runtime.context.user_id
-    user_msg = state["messages"][-1].content
-
-    if "偏好" in user_msg:
-        preference = user_msg.split("偏好")[-1].strip()
-        runtime.store.put(
-            (user_id, "memories"),
-            "user_pref",
-            {"preference": preference},
-        )
-        return {"messages": [AIMessage(content=f"已记住你的偏好: {preference}")]}
-    return {"messages": [AIMessage(content="收到你的消息。")]}
-
-def greet_with_preference(state: ChatState, runtime: Runtime[Context]):
-    user_id = runtime.context.user_id
-    ns = (user_id, "memories")
-
-    if runtime.store:
-        items = runtime.store.search(ns)
-    else:
-        items = []
-
-    if items:
-        prefs = [item.value.get("preference", "") for item in items if "preference" in item.value]
-        pref_text = "\n".join(prefs)
-        greeting = f"你好！根据你的偏好：【{pref_text}】，为你推荐相关内容。"
-    else:
-        greeting = "你好，新用户！请告诉我你的偏好，我会记住的。"
-
-    return {"messages": [AIMessage(content=greeting)]}
-
-# ============================================================
-# 3. 构建图
-# ============================================================
-builder = StateGraph(state_schema=ChatState, context_schema=Context)
-builder.add_node("save_preference", save_preference)
-builder.add_node("greet_with_preference", greet_with_preference)
-builder.add_edge(START, "save_preference")
-builder.add_edge("save_preference", "greet_with_preference")
-builder.add_edge("greet_with_preference", END)
-
-# ============================================================
-# 4. 运行 —— 仅此处改为 PostgreSQL
-# ============================================================
-if __name__ == "__main__":
-    DB_URI = "postgresql://postgres:postgres123@192.168.179.5:5432/langgraph_db"
-
-    # PostgresSaver 和 PostgresStore 都是上下文管理器,所有 graph 操作必须在这两个 with 内部完成
-    with (
-        PostgresSaver.from_conn_string(DB_URI) as checkpointer,
-        PostgresStore.from_conn_string(DB_URI) as store,
-    ):
-        checkpointer.setup()   # 首次运行建表
-        store.setup()           # 首次运行建表
-        graph = builder.compile(checkpointer=checkpointer, store=store)
-
-        # ---- 场景1 ----
-        config1 = {"configurable": {"thread_id": "thread_1"}}
-        result1 = graph.invoke(
-            {"messages": [HumanMessage(content="我的偏好喜欢吃辣的")]},
-            config1,
-            context=Context(user_id="user_001"),
-        )
-        for msg in result1["messages"]:
-            msg.pretty_print()
-        print("*" * 100)
-
-        # ---- 场景2 ----
-        config2 = {"configurable": {"thread_id": "thread_2"}}
-        result2 = graph.invoke(
-            {"messages": [HumanMessage(content="随便聊聊")]},
-            config2,
-            context=Context(user_id="user_001"),
-        )
-        for msg in result2["messages"]:
-            msg.pretty_print()
-        print("*" * 100)
-
-        # ---- 场景3 ----
-        config3 = {"configurable": {"thread_id": "thread_1"}}
-        result3 = graph.invoke(
-            {"messages": [HumanMessage(content="你好")]},
-            config3,
-            context=Context(user_id="user_002"),
-        )
-        for msg in result3["messages"]:
-            msg.pretty_print()
-```
-
 运行代码前，首先需要运行起来docker中的PostgreSQL:
-
-```bash
-docker run -d \
-  --name postgres16 \
-  -p 5432:5432 \
-  -e POSTGRES_PASSWORD=postgres123 \
-  -e POSTGRES_DB=langgraph_db \
-  -v postgres_data:/var/lib/postgresql/data \
-  --shm-size=256mb \
-  --restart=unless-stopped \
-  postgres:16
-
-# 如果存在对应的Postgre容器，可以直接启动
-docker start postgres16
-```
 
 然后运行代码效果与之前案例一样。
 
@@ -576,174 +123,13 @@ docker start postgres16
 
 业务背景：一个电商平台的智能购物助手。用户在多轮对话中会透露自己的偏好（"我一般穿M码"、"预算2000以内"、"不喜欢红色"），助手需要将这些信息持久化为用户画像。下次用户换一个新会话再来，助手仍然能读取到之前的画像，给出个性化推荐，而不需要用户重复介绍自己。
 
-![image.png](/langgraph/images/ch4-store-07.jpg)
-
-### **4.6.1. python脚本直接运行**
-
-```python
-"""综合案例：智能购物助手
-Checkpointer=短期记忆(会话消息)；Store=长期记忆(跨会话用户画像)
-流程：START → 读Store画像 → LLM提取新偏好 → 写Store → 个性化回复 → END"""
-import json, operator
-from dataclasses import dataclass
-from typing import Annotated
-from typing_extensions import TypedDict
-from langchain_core.messages import HumanMessage, AIMessage, SystemMessage, AnyMessage
-from langgraph.graph import StateGraph, START, END
-from langgraph.checkpoint.postgres import PostgresSaver
-from langgraph.store.postgres import PostgresStore
-from langgraph.runtime import Runtime
-from init_llm import deepseek_llm
-
-@dataclass
-class Context:
-    user_id: str
-
-class ShopState(TypedDict):
-    messages: Annotated[list[AnyMessage], operator.add]   # 短期记忆：消息历史
-    user_profile: str                                     # 画像摘要
-
-# 节点1：从 Store 读取用户画像
-def extract_profile(state: ShopState, runtime: Runtime[Context]):
-    ns = (runtime.context.user_id, "profile")
-    items = runtime.store.search(ns) if runtime.store else []
-    profile_text = "；".join(f"{k}: {v}" for item in items for k, v in item.value.items())
-    return {"user_profile": profile_text}
-
-# 节点2：LLM 从用户消息中提取偏好
-def process_message(state: ShopState, runtime: Runtime[Context]):
-    prompt = SystemMessage(content=(
-        "提取用户消息中的尺码/预算/颜色/品牌/品类偏好，以 JSON 输出，没有提到的字段不要编造。"
-        f"用户已有画像: {state['user_profile'] or '暂无'}"))
-    response = deepseek_llm.invoke([prompt, HumanMessage(content=state["messages"][-1].content)])
-    return {"messages": [AIMessage(content=f"[画像分析] 提取结果: {response.content.strip()}")]}
-
-# 节点3：把提取的偏好逐字段写入 Store
-def save_to_store(state: ShopState, runtime: Runtime[Context]):
-    ns = (runtime.context.user_id, "profile")
-    last_ai_msg = state["messages"][-1].content
-    json_str = last_ai_msg.split("提取结果:", 1)[-1].strip()
-    data = json.loads(json_str)
-    if runtime.store and data:
-        profile_text = ""
-        for key, val in data.items():
-            profile_text += f"{key}: {val}；"
-            runtime.store.put(ns, f"pref_{key}", {key: val})    # 每字段一条记忆
-        return {"user_profile": profile_text,
-                "messages": [AIMessage(content=f"[存储] 已更新用户画像: {data}")]}
-    return {"messages": [AIMessage(content="[存储] 本次未提取到新的偏好信息")]}
-
-# 节点4：结合画像 + 对话历史生成个性化回复
-def generate_reply(state: ShopState):
-    system_content = "你是一个智能购物助手，根据用户画像提供个性化推荐，100字以内。"
-    if state["user_profile"]:
-        system_content += f"\n\n当前用户画像: {state['user_profile']}"
-    response = deepseek_llm.invoke([SystemMessage(content=system_content),
-                                    HumanMessage(content=state["messages"][-1].content)])
-    return {"messages": [AIMessage(content=response.content)]}
-
-builder = StateGraph(state_schema=ShopState, context_schema=Context)
-builder.add_node("extract_profile", extract_profile)
-builder.add_node("process_message", process_message)
-builder.add_node("save_to_store", save_to_store)
-builder.add_node("generate_reply", generate_reply)
-builder.add_edge(START, "extract_profile")
-builder.add_edge("extract_profile", "process_message")
-builder.add_edge("process_message", "save_to_store")
-builder.add_edge("save_to_store", "generate_reply")
-builder.add_edge("generate_reply", END)
-
-if __name__ == "__main__":
-    DB_URI = "postgresql://postgres:postgres123@192.168.179.5:5432/langgraph_db"
-    with (
-        PostgresSaver.from_conn_string(DB_URI) as checkpointer,
-        PostgresStore.from_conn_string(DB_URI) as store,
-    ):
-        checkpointer.setup()
-        store.setup()
-        graph = builder.compile(checkpointer=checkpointer, store=store)
-
-        # thread_1：首次对话透露偏好（42码、预算2000、不喜欢红色）
-        r1 = graph.invoke({"messages": [HumanMessage(content="我想买运动鞋，预算2000以内，42码，不喜欢红色")]},
-                          {"configurable": {"thread_id": "thread_1"}}, context=Context(user_id="user_001"))
-        # thread_2：新会话，Store 仍能读到画像
-        r2 = graph.invoke({"messages": [HumanMessage(content="推荐性价比最高的一双鞋")]},
-                          {"configurable": {"thread_id": "thread_2"}}, context=Context(user_id="user_001"))
-        print(r1["messages"][-1].content, r2["messages"][-1].content)
-        print([(it.key, it.value) for it in store.search(("user_001", "profile"))])
-```
-
-运行代码前，如果PostgreSQL中有表和数据，需要删除对应表，以免影响后续存储。代码运行结果如下：
-
-![image.png](/langgraph/images/ch4-store-08.jpg)
-
 ### **4.6.2. langgraph dev部署运行**
 
 在checkpointer中，我们启动langgraph dev使用自己的Checkpointer ，需要在langgraph.json中配置“checkpointer”，这样运行langgraph dev后会自动注入自己的checkpointer。
 
 同样，如果想要使用Store，也需要在langgraph.json中配置“store”，这样运行langgraph dev后会自动注入自己的Store。
 
-本案例中需要同时提供自定义 Checkpointer 和自定义 Store。案例代码文件结构如下：
-
-```text
-项目根目录/
-├── langgraph.json                              # 部署配置
-├── .env                                        # 环境变量
-├── init_llm.py                                 # LLM 初始化
-└── 04_langgraph_store/
-    └── 07_langgraph_store_demo/
-        ├── graph.py                            # 图定义
-        ├── checkpointer.py                    # 自定义Checkpointer
-        ├── store.py                            # 自定义Store
-        └── client.py                           # 远程调用客户端
-```
-
-#### **4.6.2.1. langgraph.json代码**
-
-首先在langgraph.json中增加如下代码：
-
-```json
-{
-  "dependencies": ["."],
-  "graphs": {
-    "agent": "./02_langgraph_use/05_langgraph_dev_demo.py:graph",
-    "weather_agent": "./02_langgraph_use/06_agent_demo.py:agent",
-    "langgraph_checkpoint": "./03_langgraph_checkpointer/13_langgraph_checkpoint_demo/graph.py:graph",
-    "langgraph_store": "./04_langgraph_store/07_langgraph_store_demo/graph.py:graph"
-  },
-
-  "checkpointer": {
-    "backend": "custom",
-    "path": "./03_langgraph_checkpointer/13_langgraph_checkpoint_demo/checkpointer.py:get_checkpointer"
-  },
-
-  "store": {
-    "backend": "custom",
-    "path": "./04_langgraph_store/07_langgraph_store_demo/store.py:get_store"
-  },
-
-  "env": ".env",
-  "image_distro": "wolfi"
-}
-```
-
 #### **4.6.2.2.** **checkpointer.py****代码**
-
-checkpointer.py代码如下：
-
-```python
-from langgraph.checkpoint.postgres.aio import AsyncPostgresSaver
-from contextlib import asynccontextmanager
-
-DB_URI = "postgresql://postgres:postgres123@192.168.179.5:5432/langgraph_db"
-
-@asynccontextmanager
-async def get_checkpointer():
-    """创建 AsyncPostgresSaver 实例"""
-    async with AsyncPostgresSaver.from_conn_string(DB_URI) as checkpointer:
-        await checkpointer.setup()
-        yield checkpointer
-```
 
 checkpointer.py代码注意如下几点：
 
@@ -754,80 +140,7 @@ checkpointer.py代码注意如下几点：
 
 和 checkpointer.py 结构完全一样，只是导入的是 AsyncPostgresStore，langgraph dev 同样走异步路径。
 
-```python
-from langgraph.store.postgres.aio import AsyncPostgresStore
-from contextlib import asynccontextmanager
-
-DB_URI = "postgresql://postgres:postgres123@192.168.179.5:5432/langgraph_db"
-
-@asynccontextmanager
-async def get_store():
-    """自定义 Store 工厂 —— langgraph dev 自动调用"""
-    async with AsyncPostgresStore.from_conn_string(DB_URI) as store:
-        await store.setup()
-        yield store
-```
-
 #### **4.6.2.4.** **graph.py****代码**
-
-graph.py代码如下：
-
-```python
-# graph.py —— 部署到 langgraph dev（平台自动注入 checkpointer/store）
-# 与上一节脚本版逻辑相同，关键差异：
-#   1) compile() 不传 checkpointer 和 store：graph = builder.compile()
-#   2) 消息经 HTTP 序列化为 dict，读取时用 state["messages"][-1].get("content", "")
-#   3) 文件只负责定义并导出 graph，测试用 langgraph dev / Studio 发起调用
-import json
-import operator
-from dataclasses import dataclass
-from typing import Annotated
-from typing_extensions import TypedDict
-
-from langchain_core.messages import HumanMessage, AIMessage, SystemMessage, AnyMessage
-from langgraph.graph import StateGraph, START, END
-from langgraph.runtime import Runtime
-from init_llm import deepseek_llm
-
-@dataclass
-class Context:
-    user_id: str
-
-class ShopState(TypedDict):
-    messages: Annotated[list[AnyMessage], operator.add]
-    user_profile: str
-
-def extract_profile(state: ShopState, runtime: Runtime[Context]):
-    ns = (runtime.context.user_id, "profile")
-    items = runtime.store.search(ns) if runtime.store else []
-    return {"user_profile": "；".join(f"{k}: {v}" for it in items for k, v in it.value.items())}
-
-def process_message(state: ShopState, runtime: Runtime[Context]):
-    user_msg = state["messages"][-1].get("content", "")     # dict 访问方式
-    prompt = SystemMessage(content=(
-        "提取用户消息中的尺码/预算/颜色/品牌/品类偏好，以 JSON 输出，不要编造。"
-        f"用户已有画像: {state['user_profile'] or '暂无'}"))
-    response = deepseek_llm.invoke([prompt, HumanMessage(content=user_msg)])
-    return {"messages": [AIMessage(content=f"[画像分析] 提取结果: {response.content.strip()}")]}
-
-# save_to_store / generate_reply 与上一节相同（略）
-#   保存：store.put((user_id, "profile"), f"pref_{key}", {key: val})
-#   回复：SystemMessage(画像 + 推荐要求) + HumanMessage(用户输入)
-
-builder = StateGraph(state_schema=ShopState, context_schema=Context)
-builder.add_node("extract_profile", extract_profile)
-builder.add_node("process_message", process_message)
-builder.add_node("save_to_store", save_to_store)
-builder.add_node("generate_reply", generate_reply)
-builder.add_edge(START, "extract_profile")
-builder.add_edge("extract_profile", "process_message")
-builder.add_edge("process_message", "save_to_store")
-builder.add_edge("save_to_store", "generate_reply")
-builder.add_edge("generate_reply", END)
-
-# 平台注入持久化，这里无需传 checkpointer / store
-graph = builder.compile()
-```
 
 以上graph.py代码注意点如下：
 
@@ -835,84 +148,6 @@ graph = builder.compile()
 2. 在Graph首执行节点“process\_message”中从messages中获取数据时，需要注意messages 中的 Message 对象经过 HTTP 传输时被序列化为 dict，取 content 字段需要用 ["content"]。
 
 #### **4.6.2.5.** **client.py****代码**
-
-client.py代码如下：
-
-```python
-"""
-智能购物助手:交互式命令行客户端
-通过 LangGraph SDK 远程调用 langgraph dev 服务
-"""
-import asyncio
-import uuid
-
-from langchain_core.messages import HumanMessage
-from langgraph_sdk import get_client
-
-client = get_client(url="http://127.0.0.1:2024")
-
-async def main():
-    # 输入业务 ID
-    raw = input("请输入用户ID (如 user_001，回车默认为user_001): ").strip()
-    user_id = raw if raw else "user_001"
-
-    # 首次启动如果用户输入thread_id 就用用户的thread_id 否则自动创建一个thread_id
-    current_thread_id = "435973d3-40f0-49d1-8bb4-1fb2574d55ca"
-
-    if len(current_thread_id.strip()) != 36:
-        # 如果用户没有输入thread_id 则自动创建一个thread_id
-        current_thread_id = str(uuid.uuid4())
-
-    # 在服务端注册这个 thread_id
-    # if_exists="do_nothing"：已存在则复用（恢复 Checkpointer 保存的上下文），不存在则新建
-    await client.threads.create(thread_id=current_thread_id, if_exists="do_nothing")
-
-    print(f"用户: {user_id} | thread: {current_thread_id}...")
-
-    while True:
-        try:
-            user_input = input("[用户]: ").strip()
-        except (EOFError, KeyboardInterrupt):
-            print("\n再见！")
-            break
-
-        if not user_input:
-            continue
-
-        print("处理中...\n\n")
-        try:
-            result = await client.runs.wait(
-                current_thread_id,
-                "langgraph_store",    # 对应 langgraph.json 中 graphs 的 key
-                input={
-                    "messages": [HumanMessage(content=user_input)],
-                    "user_profile": "",
-                },
-                context={"user_id": user_id},
-            )
-
-            print("result:",result)
-            # messages 中的 Message 对象经过 HTTP 传输时被序列化为 dict，取 content 字段需要用 ["content"]
-            print(f"回复: {result['messages'][-1]["content"]}")
-
-            print("=" * 100)
-            # 读取 Store 中长期记忆
-            resp = await client.store.search_items(
-                (user_id, "profile"), limit=10
-            )
-            print("resp:",resp)
-            store_items = resp["items"]
-            print("Store 中长期记忆:")
-            for item in store_items:
-                print(f"  [{item['key']}] {item['value']}")
-            print("=" * 100)
-
-        except Exception as e:
-            print(f"请求失败: {e}\n")
-
-if __name__ == "__main__":
-    asyncio.run(main())
-```
 
 以上client.py代码注意如下几点：
 
@@ -927,39 +162,10 @@ if __name__ == "__main__":
 
 首先需要运行起来docker中的PostgreSQL:
 
-```bash
-docker run -d \
-  --name postgres16 \
-  -p 5432:5432 \
-  -e POSTGRES_PASSWORD=postgres123 \
-  -e POSTGRES_DB=langgraph_db \
-  -v postgres_data:/var/lib/postgresql/data \
-  --shm-size=256mb \
-  --restart=unless-stopped \
-  postgres:16
-
-# 如果存在对应的Postgre容器，可以直接启动
-docker start postgres16
-```
-
 **2. 启动LangGraph dev**
 
 在项目中断启动LangGraph dev:
 
-![image.png](/langgraph/images/ch4-store-09.jpg)
-
 **3.** **启动client.py****，输入如下对话**
 
 如果PostgreSQL中有表和数据，需要删除表，以免影响后续存储。
-
-```text
-我想买一双运动鞋，预算2000以内，我穿42码，不喜欢红色
-
-推荐性价比最高的一双鞋
-
-我想买一款手机，预算1000内，我不喜欢黑色手机
-```
-
-可以看到对话内容中有存入对应的长期记忆，输出内容如下：
-
-![image.png](/langgraph/images/ch4-store-10.jpg)

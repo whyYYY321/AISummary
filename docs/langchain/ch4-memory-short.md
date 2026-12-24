@@ -1,6 +1,6 @@
 > 来源：https://cloud.fynote.com/share/d/jA0JAHWpQ  
 > 抓取时间：2026-11-11  
-> 说明：枫叶云笔记原文导出为 Markdown，图片为远程链接。
+> 说明：枫叶云笔记原文导出；已删除全部代码与运行结果截图，仅保留文字笔记。
 
 # 4. **Agent短期记忆**
 
@@ -13,41 +13,6 @@
 在LangChain生态中，短期记忆被作为Agent状态（State）的一部分进行管理。状态通过线程范围的检查点（checkpointer）持久化到内存/数据库中，确保对话线程可随时恢复与继续。线程（Thread）是组织短期记忆的核心概念。**线程（Thread）是组织短期记忆的核心单元**，代表一个独立会话上下文，每个线程通过唯一标识符（thread\_id）隔离不同对话的记忆。
 
 此外，状态不仅包含对话历史，还可存储其他有状态数据，如用户登录状态、此刻查询订单号、所在城市等临时信息。
-
-在LangChain中，短期记忆使用代码示例如下：
-
-```python
-from langchain.agents import create_agent
-from langgraph.checkpoint.memory import InMemorySaver
-
-from init_llm import deepseek_llm
-
-# 创建带有短期记忆的智能体
-checkpointer = InMemorySaver()
-
-agent = create_agent(
-    model=deepseek_llm,
-    tools=[],  # 可在此处添加工具
-    checkpointer=checkpointer  # 启用短期记忆
-)
-
-# 使用相同thread_id维持对话上下文
-config = {"configurable": {"thread_id": "conversation_1"}}
-
-# 第一轮对话
-response = agent.invoke({"messages": [{"role": "user", "content": "你好，我叫张三"}]}, config)
-print(response["messages"][-1].content)
-
-print("="*20)
-
-# 第二轮对话 - Agent能记住之前的对话
-response = agent.invoke({"messages": [{"role": "user", "content": "我叫什么名字?"}]}, config)
-print(response["messages"][-1].content)  # 输出: "你叫张三"
-```
-
-代码运行结果如下：
-
-![image.png](/langchain/images/ch4-memory-short-01.jpg)
 
 以上代码注意如下几点：
 
@@ -63,69 +28,6 @@ Checkpointer是LangChain短期记忆的核心架构，负责Agent状态的持久
 
 在测试环境中，通常使用内存型的Checkpointer，这种方式简单易用但进程重启后数据会丢失。
 
-使用内存存储短期记忆案例代码如下：
-
-```python
-from langchain.agents import create_agent
-from langgraph.checkpoint.memory import InMemorySaver
-from langchain_core.tools import tool
-
-from init_llm import deepseek_llm
-
-# 工具：获取用户信息
-@tool
-def get_user_info(name: str) -> str:
-    """
-    根据姓名查询用户信息
-    Args:
-        name (str): 要查询的用户姓名
-    Returns:
-        str: 包含用户信息的字符串
-    """
-    user_db = {
-        "张三": {"age": 28, "hobby": "旅游、滑雪、喝茶"},
-        "李四": {"age": 32, "hobby": "编程、阅读、电影"}
-    }
-    info = user_db.get(name, {"age": "未知", "hobby": "未知"})
-    return f"姓名: {name}, 年龄: {info['age']}岁, 爱好: {info['hobby']}"
-
-# 创建内存检查点
-checkpointer = InMemorySaver()
-
-# 创建带有短期记忆的智能体
-agent = create_agent(
-    model=deepseek_llm,
-    tools=[get_user_info],
-    checkpointer=checkpointer  # 启用短期记忆
-)
-
-# 使用线程ID维持对话上下文
-config = {"configurable": {"thread_id": "user_123"}}
-
-# 多轮对话
-print("=== 第一轮对话 ===")
-result1 = agent.invoke({"messages": "你好，我叫张三"}, config)
-print(f"AI: {result1['messages'][-1].content}")
-
-print("\n=== 第二轮对话 ===")
-result2 = agent.invoke({"messages": "你知道我的信息吗？"}, config)
-print(f"AI: {result2['messages'][-1].content}")
-
-print("="*20)
-# 获取Agent记忆状态
-state = agent.get_state(config)
-print(type(state))
-print(state)
-```
-
-以上代码运行结果如下：
-
-![image.png](/langchain/images/ch4-memory-short-02.jpg)
-
-可以通过agent.get\_state(config)来获取当前存储thread\_id的状态，获取Agent状态结果是StateSnapshot对象，该对象默认有messages属性存储多轮对话的消息，内容如下：
-
-![image.png](/langchain/images/ch4-memory-short-03.jpg)
-
 ### **4.2.2. 使用数据库存储短期记忆**
 
 在生产环境中，推荐使用数据库支持的Checkpointer，以确保数据的持久化和多实例部署的支持。
@@ -134,86 +36,7 @@ print(state)
 
 **1) 在mysql中创建langchain\_db数据库**
 
-```sql
-#进入mysql navicate客户端，创建mysql数据库langchain_db
-create database langchain_db;
-```
-
 **2) 在当前python环境中安装如下依赖**
-
-```bash
-#安装必要依赖
-conda activate langchain_v1.2
-python -m pip install langgraph-checkpoint-mysql==3.0.0 pymysql==1.1.2 cryptography==46.0.3
-```
-
-使用mysql数据库存储短期记忆代码如下：
-
-```python
-from langchain.agents import create_agent
-from langchain_core.tools import tool
-
-from init_llm import deepseek_llm
-from langgraph.checkpoint.mysql.pymysql import PyMySQLSaver
-
-# 工具：获取用户信息
-@tool
-def get_user_info(name: str) -> str:
-    """
-    根据姓名查询用户信息
-    Args:
-        name (str): 要查询的用户姓名
-    Returns:
-        str: 包含用户信息的字符串
-    """
-    user_db = {
-        "张三": {"age": 28, "hobby": "旅游、滑雪、喝茶"},
-        "李四": {"age": 32, "hobby": "编程、阅读、电影"}
-    }
-    info = user_db.get(name, {"age": "未知", "hobby": "未知"})
-    return f"姓名: {name}, 年龄: {info['age']}岁, 爱好: {info['hobby']}"
-
-# 配置 MySQL 连接
-DB_URI = "mysql+pymysql://root:123456@localhost:3306/langchain_db?charset=utf8mb4"
-
-# 生产环境配置
-with PyMySQLSaver.from_conn_string(DB_URI) as checkpointer:
-    # 自动创建数据库表（首次运行）
-    checkpointer.setup()
-
-    # 创建生产环境可用的智能体
-    agent = create_agent(
-        model=deepseek_llm,
-        tools=[get_user_info],
-        checkpointer=checkpointer
-    )
-
-    # 配置会话
-    config = {"configurable": {"thread_id": "user_001"}}
-
-    # 先获取状态看看
-    print(agent.get_state(config))
-
-    # 模拟用户对话
-    agent.invoke({
-        "messages": [{"role": "user", "content": "我是用户张三"}]
-    }, config)
-
-    # 后续对话中智能体会记住用户信息
-    response = agent.invoke({
-        "messages": [{"role": "user", "content": "我是谁？"}]
-    }, config)
-
-    print(f"AI响应: {response['messages'][-1].content}")
-```
-
-以上代码运行结果如下：
-
-![image.png](/langchain/images/ch4-memory-short-04.jpg)
-
-运行代码后进入到Mysql数据库中可以看到对应的数据库表和数据：
-
-![image.png](/langchain/images/ch4-memory-short-05.jpg)
 
 以上代码需要注意如下几点：
 
@@ -221,8 +44,6 @@ with PyMySQLSaver.from_conn_string(DB_URI) as checkpointer:
 2. 使用mysql存储短期记忆需要提前在数据库中创建对应的数据库，然后代码**首次运行执行“checkpointer.setup()”**（首次运行需要，首次运行后可以不再执行该代码）会自动在该数据库中创建对应数据库表。
 3. 也可以使用其他数据库进行短期记忆的持久化存储，例如使用postgresql存储，需要安装“pip install langgraph-checkpoint-postgres==3.0.4”，具体代码参考：<https://docs.langchain.com/oss/python/langchain/short-term-memory#in-production>
 4. 持久化存储支持的数据库可以通过“[https://pypi.org/search/?o=​&q=langgraph-checkpoint​&page=2”查看，搜索“langgraph-checkpoint-\*”查看对应需要安装的依赖和使用方式。](https://pypi.org/search/?o=&q=langgraph-checkpoint&page=2”查看，搜索“langgraph-checkpoint-*”查看对应需要安装的依赖和使用方式。)
-
-![image.png](/langchain/images/ch4-memory-short-06.jpg)
 
 ## 4.3. **自定义记忆状态**
 
@@ -233,62 +54,6 @@ with PyMySQLSaver.from_conn_string(DB_URI) as checkpointer:
 1. 扩展AgentState类：通过继承AgentState类定义自定义字段。
 2. 创建支持初始化Agent时，通过state\_schema参数注入自定义状态类。
 3. 自定义状态Agent：在调用Agent时传递自定义数据：在invoke方法中，可以根据需要显式传递自定义字段。
-
-如下代码完成了自定义记忆状态：
-
-```python
-from langchain.agents import create_agent, AgentState
-from langgraph.checkpoint.memory import InMemorySaver
-
-from init_llm import deepseek_llm
-
-# 1. 扩展AgentState 类，自定义状态
-class CustomAgentState(AgentState):
-    user_id: str  # 用户唯一标识
-    hobby: list  # 用户爱好
-    other_info: dict  # 用户其他信息
-
-# 2.创建 Agent，通过state_schema参数指定自定义状态
-agent = create_agent(
-    model=deepseek_llm,
-    tools=[],
-    state_schema=CustomAgentState,
-    checkpointer=InMemorySaver()
-)
-
-config = {"configurable": {"thread_id": "user_001"}}
-
-# 3.调用 Agent时，传入自定义状态
-result = agent.invoke(
-    {
-        "messages":[{"role":"user","content":"你好，我是张三"}],
-        "user_id": "user_001",
-        "hobby": ["旅游、滑雪、喝茶"],
-        "other_info": {"age": 28, "gender": "男"},
-    },
-    config=config
-)
-
-print("AI回复:", result["messages"][-1].content)
-# 查看保存的状态
-print("当前状态:", agent.get_state(config=config))
-
-print("="*20)
-# 后续调用自动携带状态
-result = agent.invoke(
-    {
-        "messages": [{"role":"user","content":"使用十个字介绍你自己"}],
-    },
-    config=config
-)
-print("AI回复:", result["messages"][-1].content)
-# 查看保存的状态
-print("当前状态:", agent.get_state(config=config))
-```
-
-以上代码运行结果如下，可以看到通过内存保存了自定义记忆状态，每次对话都会有携带自定义的记忆状态：
-
-![image.png](/langchain/images/ch4-memory-short-07.jpg)
 
 以上代码注意如下几点：
 
@@ -306,191 +71,13 @@ print("当前状态:", agent.get_state(config=config))
 
 #### **4.4.1.1. 通过Tools读取短期记忆**
 
-如下案例中，构建一个查询用户信息的Agent，首次调用Agent传入一些自定义状态，然后在多个工具中通过ToolRuntime对象获取该状态。代码如下：
-
-```python
-from langchain.agents import AgentState, create_agent
-from langgraph.checkpoint.memory import InMemorySaver
-from langchain.tools import tool, ToolRuntime
-
-from init_llm import deepseek_llm
-
-@tool
-def get_info(runtime: ToolRuntime) -> str:
-    """
-    查询用户会员等级
-    Args:
-        runtime (ToolRuntime): 包含当前状态的运行时环境
-    Returns:
-        str: 用户会员等级信息
-    """
-    print("runtime:", runtime)
-    # 从状态中读取会员等级
-    user_level = runtime.state["user_level"]
-    if user_level == "VIP":
-        return "你的会员等级是VIP，你有免费退换货、专属客服通道等福利"
-    else:
-        return "你的会员等级是普通会员，你有积分翻倍活动等福利"
-
-@tool
-def get_user_id(runtime: ToolRuntime) -> str:
-    """
-    查询用户唯一标识
-    Args:
-        runtime (ToolRuntime): 包含当前状态的运行时环境
-    Returns:
-        str: 用户唯一标识
-    """
-    print("runtime:", runtime)
-    # 从状态中读取用户唯一标识
-    user_id = runtime.state["user_id"]
-    return f"你的用户唯一标识是：{user_id}"
-
-# 自定义状态
-class CustomerState(AgentState):
-    user_id: str # 用户唯一标识
-    user_level: str  # 会员等级（如"VIP", "Normal"）
-
-# 创建 Agent
-agent = create_agent(
-    model=deepseek_llm,
-    tools=[get_info, get_user_id],
-    state_schema=CustomerState,
-    checkpointer=InMemorySaver()
-)
-
-config = {"configurable": {"thread_id": "session_001"}}
-
-# 调用 Agent时，传入自定义状态
-response1 = agent.invoke(
-    {
-        "messages": [{"role": "user", "content": "我的会员等级是什么？"}],
-        "user_id": "user_123",
-        "user_level": "VIP"
-    },
-    config=config
-)
-
-print(response1)
-print(response1["messages"][-1].content)
-
-# 后续调用自动携带状态
-response2 = agent.invoke(
-    {
-        "messages": [{"role": "user", "content": "查看我的用户唯一标识"}],
-    },
-    config=config
-)
-print(response2)
-print(response2["messages"][-1].content)
-```
-
-以上代码运行结果如下：
-
-![image.png](/langchain/images/ch4-memory-short-08.jpg)
-
-以上代码注意如下几点：
-
 1. 在工具中通过ToolRuntime获取短期记忆（包括用户自定义记忆状态），该对象内容如下：
-
-   ![image.png](/langchain/images/ch4-memory-short-09.jpg)
 2. ToolRuntime是隐藏参数，不会出现在工具的签名中，因此 LLM 不会知道工具如何访问状态，只会看到工具的描述。
 3. 创建Agent时指定checkpointer，只需要首次agent.invoke时传入自定义状态参数，同一thread\_id后续多次对话都能携带该状态。
 
 #### **4.4.1.2. 通过Tools修改短期记忆**
 
 通过Tools修改短期记忆要求工具**返回Command对象**，Command对象中**包含update字段**，该update中使用K,V dict方式指定更新用户自定义状态，同时update中还必须指定“message”字段返回工具执行结果到消息历史中。
-
-如下案例中，通过工具修改用户自定义短期记忆：
-
-```python
-from langchain.agents import create_agent, AgentState
-from langgraph.checkpoint.memory import InMemorySaver
-from langchain.tools import tool, ToolRuntime
-from langgraph.types import Command
-from langchain.messages import ToolMessage
-
-from init_llm import deepseek_llm
-
-class CustomerState(AgentState):
-    """自定义记忆状态"""
-    user_name: str = ""
-    hobby: list = []
-
-@tool
-def update_user_profile(runtime: ToolRuntime, name: str, hobby: list) -> Command:
-    """
-    更新用户档案信息并持久化到记忆状态
-    Args:
-        runtime (ToolRuntime): 包含当前状态的运行时环境
-        name (str): 用户姓名
-        hobby(list): 用户爱好（如"看电影", "听音乐"等）
-    Returns:
-        Command: 包含更新操作的命令对象
-    """
-    # 输入验证
-    if not name or not hobby:
-        return Command(
-            update={
-                "messages": [
-                    ToolMessage(
-                        content="错误：姓名和爱好不能为空",
-                        tool_call_id=runtime.tool_call_id
-                    )
-                ]
-            }
-        )
-
-    # 准备更新内容
-    updates = {
-        "user_name": name,
-        "hobby": hobby,
-        "messages": [
-            ToolMessage(
-                content=f"已更新用户档案：姓名={name}, 爱好={','.join(hobby)}",
-                tool_call_id=runtime.tool_call_id
-            )
-        ]
-    }
-
-    return Command(update=updates)
-
-# 创建支持记忆写入的智能体
-agent = create_agent(
-    model=deepseek_llm,
-    tools=[update_user_profile],
-    state_schema=CustomerState,
-    checkpointer=InMemorySaver(),
-)
-
-# 测试记忆写入功能
-config = {"configurable": {"thread_id": "session_001"}}
-
-# 初始调用
-result1 = agent.invoke({
-    "messages": [{"role": "user", "content": "我叫王五，我的爱好是钓鱼和唱歌"}]
-}, config)
-print("模型回复:", result1['messages'][-1].content)
-
-print("="*20)
-
-result2 = agent.invoke({
-    "messages": [{"role": "user", "content": "我也喜欢旅游"}]
-}, config)
-print("模型回复:", result2['messages'][-1].content)
-
-print("="*20)
-
-print("当前状态:", agent.get_state(config=config))
-```
-
-以上代码运行结果如下：
-
-![image.png](/langchain/images/ch4-memory-short-10.jpg)
-
-短期记忆内容如下，可以看到成功修改了记忆状态：
-
-![image.png](/langchain/images/ch4-memory-short-11.jpg)
 
 以上代码注意如下几点：
 
@@ -504,85 +91,7 @@ print("当前状态:", agent.get_state(config=config))
 - **消息预处理**：裁剪/删除/总结历史消息，控制上下文长度，可以参考“超出LLM 上下文解决方案”小节内容。
 - **状态管理**：读取或修改 Agent 的短期记忆（AgentState）。
 
-![image.png](/langchain/images/ch4-memory-short-12.jpg)
-
 如下案例中演示通过@before\_model来读取和修改用户自定义状态：from langchain.agents import AgentState
-
-```python
-from langchain_core.messages import ToolMessage
-from langchain_core.tools import tool
-from langchain.agents.middleware import before_model
-from langgraph.runtime import Runtime
-from typing import Any, Dict
-from langchain.agents import create_agent
-from langgraph.checkpoint.memory import InMemorySaver
-
-from init_llm import deepseek_llm
-
-@tool
-def get_weather(city: str) -> str:
-    """
-    获取指定城市的天气
-    Args:
-        city (str): 要查询天气的城市名称
-
-    Returns:
-        str: 包含城市天气信息的字符串
-    """
-    return f"{city}的天气是晴朗的，温度是25摄氏度"
-
-class CustomState(AgentState):
-    """扩展状态：记录工具调用次数"""
-    tool_call_count: int  # 记录工具调用次数
-
-@before_model
-def manage_state(state: CustomState, runtime: Runtime) -> Dict[str, Any] | None:
-    """中间件逻辑：
-    1. 更新对话轮次计数
-    2. 存储用户信息
-    """
-    print("before_model_state：", state)
-    print("before_model_runtime：", runtime)
-
-    # 从状态中获取自定义字段 tool_call_count
-    tool_call_count = state.get("tool_call_count", 0)
-
-    # 读取 Messages 中为 ToolMessage 的消息条数
-    tool_call_count = len([msg for msg in state["messages"] if isinstance(msg, ToolMessage)])
-
-    print("状态中工具调用次数:", tool_call_count)
-
-    # 返回修改后的状态和消息
-    return {
-        "tool_call_count": tool_call_count
-    }
-
-# 初始化 Agent，指定自定义状态和中间件
-agent = create_agent(
-    model=deepseek_llm,
-    tools=[get_weather],
-    middleware=[manage_state],
-    checkpointer=InMemorySaver(),
-    state_schema=CustomState  # 指定扩展状态类
-)
-
-config = {"configurable": {"thread_id": "session_001"}}
-
-response1 = agent.invoke({"messages": [{"role": "user", "content": "北京今天天气如何？"}]},config=config)
-print(response1["messages"][-1].content)
-print("***" * 20)
-
-response2 = agent.invoke({"messages": [{"role": "user", "content": "上海今天天气如何？"}]},config=config)
-print(response2["messages"][-1].content)
-print("***" * 20)
-
-# 打印状态
-print(agent.get_state(config=config))
-```
-
-代码最后输出的agent状态内容如下：
-
-![image.png](/langchain/images/ch4-memory-short-13.jpg)
 
 以上代码注意如下：
 
@@ -597,107 +106,7 @@ print(agent.get_state(config=config))
 - **消息预处理**：多轮对话中，进行裁剪/删除/总结历史消息，控制上下文长度，可以参考“超出LLM 上下文解决方案”小节内容。
 - **状态管理**：基于模型输出动态修改 Agent 的短期记忆（AgentState）。
 
-![image.png](/langchain/images/ch4-memory-short-14.jpg)
-
 如下Agent案例可以查询订单信息和商品库存，并结构化方式输出结果。当用户查询某个订单信息时，根据模型返回结构化结果在@after\_model中获取该结果的商品名称并更新自定义的状态，这样后续对话中查询商品库存时，可以直接获取状态中的该商品名称，进而查询库存。
-
-```python
-from typing import Dict, Any, Union
-from langchain.agents import AgentState, create_agent
-from langchain.agents.middleware import after_model
-from langchain.agents.structured_output import ToolStrategy
-from langchain.messages import ToolMessage
-from langchain_core.tools import tool
-from langgraph.checkpoint.memory import InMemorySaver
-from langgraph.prebuilt import ToolRuntime
-from langgraph.runtime import Runtime
-from langgraph.types import Command
-from pydantic import BaseModel, Field
-
-from init_llm import deepseek_llm
-
-# 1. 结构化返回模型
-class OrderQueryResult(BaseModel):
-    order_id: str
-    product_name: str
-    price: float
-    status: str
-
-class InventoryQueryResult(BaseModel):
-    product_name: str
-    stock_quantity: int
-
-# 2. 模拟数据库（仅保留部分数据）
-MOCK_DATABASE = {
-    "orders": {
-        "order_001": OrderQueryResult(order_id="order_001", product_name="华为手机", price=1999.00, status="已发货"),
-        "order_002": OrderQueryResult(order_id="order_002", product_name="苹果电脑", price=2999.00, status="待发货"),
-    },
-    "inventory": {
-        "华为手机": InventoryQueryResult(product_name="华为手机", stock_quantity=50),
-        "苹果电脑": InventoryQueryResult(product_name="苹果电脑", stock_quantity=20),
-    },
-}
-
-# 3. 自定义状态：把"当前订单的商品名"存入短期记忆
-class OrderState(AgentState):
-    product_name: str
-
-# 4. 工具：查询订单后，用 Command 同时更新状态 + 消息 + structured_response
-@tool
-def get_order_info(order_id: str, runtime: ToolRuntime) -> Command:
-    """获取订单详情，并把商品名称写入 state"""
-    order = MOCK_DATABASE["orders"].get(order_id)
-    if not order:
-        return Command(update={"messages": [ToolMessage(
-            content=f"错误：订单 {order_id} 不存在", tool_call_id=runtime.tool_call_id)]})
-    return Command(update={
-        "product_name": order.product_name,
-        "messages": [ToolMessage(content=f"订单查询成功: {order.order_id} - {order.product_name}",
-                                 tool_call_id=runtime.tool_call_id)],
-        "structured_response": order,
-    })
-
-@tool
-def get_product_inventory(runtime: ToolRuntime) -> InventoryQueryResult:
-    """查询商品库存：从 runtime.state 读取上一步记住的 product_name"""
-    product_name = runtime.state["product_name"]
-    inventory_data = MOCK_DATABASE["inventory"].get(product_name)
-    if not inventory_data:
-        raise ValueError("商品不存在")
-    return inventory_data
-
-# 5. @after_model 中间件：从结构化输出中提取商品名写入状态
-@after_model
-def manage_order_state(state: AgentState, runtime: Runtime) -> Dict[str, Any] | None:
-    if "structured_response" not in state:
-        return None
-    structured_response = state["structured_response"]
-    if isinstance(structured_response, OrderQueryResult):
-        return {"product_name": structured_response.product_name}
-    return None
-
-# 6. 创建 Agent：共用同一 thread_id → 跨轮次共享状态
-agent = create_agent(
-    model=deepseek_llm,
-    tools=[get_order_info, get_product_inventory],
-    response_format=ToolStrategy(Union[OrderQueryResult, InventoryQueryResult]),
-    middleware=[manage_order_state],
-    state_schema=OrderState,
-    checkpointer=InMemorySaver(),
-)
-
-# 7. 测试：第二轮“这个订单中商品库存”依赖第一轮写入的 product_name
-config = {"configurable": {"thread_id": "user_001"}}
-r1 = agent.invoke({"messages": [{"role": "user", "content": "查询订单order_001信息"}]}, config=config)
-r2 = agent.invoke({"messages": [{"role": "user", "content": "这个订单中商品库存是多少"}]}, config=config)
-print(r1["structured_response"], r2["structured_response"])
-print(agent.get_state(config=config).values["product_name"])
-```
-
-以上代码运行结果如下：
-
-![image.png](/langchain/images/ch4-memory-short-15.jpg)
 
 以上代码注意如下几点：
 
@@ -707,24 +116,6 @@ print(agent.get_state(config=config).values["product_name"])
 ## 4.5. **state和context区别**
 
 LangChain Agent中进行调用时可以传入初始state或者context（上下文），如下：
-
-```python
-... ...
-config = {"configurable": {"thread_id": "1"}}
-agent.invoke(
-    {
-        "messages": [{"role": "user", "content": "你的问题"}],
-        "state_key1": "state_value1",
-        "state_key2": "state_value2",
-    },
-    config=config,
-    context={
-        "context_key1": "context_value1",
-        "context_key2": "context_value2",
-    }
-)
-... ...
-```
 
 以上传递的state内容和context内容都可以在Agent中工具或者中间件中进行获取使用，那么两者有什么区别？
 
@@ -743,75 +134,6 @@ agent.invoke(
 案例：创建Agent，调用Agent时通过上下文Context传入用户姓名和来源，同时传入call\_llm\_count状态统计调用大模型次数。
 
 该案例中，第一次调用Agent时，可以在工具/中间件中获取到状态和Context上下文信息，但是第二次调用Agent时，没有传入State和Context时，State状态值会从checkpointer中读取，但是Context上下文的值并不由checkpointer保存，所以这里我们在第一次进行Agent对话时，在after\_modol中间件中将Context上下文的值获取到后设置到State中，这样后续Agent调用多次时，都可以获取到最开始传入的State和Context的值。
-
-```python
-from typing import Any, Dict
-from langchain.agents import AgentState, create_agent
-from langchain_core.tools import tool
-from langchain.agents.middleware import after_model
-from langgraph.checkpoint.memory import InMemorySaver
-from langgraph.prebuilt import ToolRuntime
-from langgraph.runtime import Runtime
-from init_llm import deepseek_llm
-
-# 1. 自定义 State：会话中动态变化的记忆
-class ConversationState(AgentState):
-    user_name: str
-    channel: str
-    call_llm_count: int
-
-# 2. 工具内同时访问 Context（上下文，通常不变）和 State（状态，会变化）
-@tool
-def get_weather(city: str, runtime: ToolRuntime) -> str:
-    """获取指定城市的天气（runtime 是隐藏参数，LLM 看不到）"""
-    context = runtime.context
-    state = runtime.state
-    if context:
-        user_name = context.get("user_name", "未知用户")
-        channel = context.get("channel", "未知渠道")
-    else:
-        user_name = state.get("user_name", "未知用户")
-        channel = state.get("channel", "未知渠道")
-    print(user_name, channel, state.get("call_llm_count", 0))
-    return f"{city} 的天气晴朗！"
-
-# 3. @after_model：模型调用后读取上下文/状态，并更新状态（调用次数 +1）
-@after_model
-def my_middleware(state: AgentState, runtime: Runtime) -> Dict[str, Any] | None:
-    context = runtime.context
-    if context:
-        user_name = context.get("user_name", "未知用户")
-        channel = context.get("channel", "未知渠道")
-    else:
-        user_name = state.get("user_name", "未知用户")
-        channel = state.get("channel", "未知渠道")
-    return {
-        "user_name": user_name,
-        "channel": channel,
-        "call_llm_count": state.get("call_llm_count", 0) + 1,
-    }
-
-# 4. 创建 Agent
-agent = create_agent(
-    model=deepseek_llm,
-    tools=[get_weather],
-    middleware=[my_middleware],
-    checkpointer=InMemorySaver(),
-    state_schema=ConversationState,
-)
-
-# 5. 调用：首次传初始 State 和 context；后续同一 thread_id 可从状态继续
-config = {"configurable": {"thread_id": "session_123"}}
-r1 = agent.invoke(
-    {"messages": [{"role": "user", "content": "北京今天天气如何？"}], "call_llm_count": 0},
-    config=config,
-    context={"user_name": "张三", "channel": "App"},   # 整个会话通常不变
-)
-print(r1["messages"][-1].content, agent.get_state(config=config))
-
-r2 = agent.invoke({"messages": [{"role": "user", "content": "上海呢？"}]}, config=config)
-print(r2["messages"][-1].content, agent.get_state(config=config))
-```
 
 以上代码注意点：
 
@@ -835,77 +157,6 @@ Trim Message（消息截断）方案适用于实时性要求高、早期对话�
 
 如下案例中，创建@before\_model中间件 trim\_messages，用于保留最近的 3 轮消息（避免消息历史过长，超出 LLM 的上下文窗口）。
 
-```python
-from langchain.agents import create_agent, AgentState
-from langchain.agents.middleware import before_model
-from langchain.messages import RemoveMessage
-from langchain_core.tools import tool
-from langgraph.checkpoint.memory import InMemorySaver
-from langgraph.runtime import Runtime
-
-from init_llm import deepseek_llm
-
-@tool
-def get_weather(city: str) -> str:
-    """
-    获取指定城市的天气
-    Args:
-        city (str): 要查询天气的城市名称
-
-    Returns:
-        str: 包含城市天气信息的字符串
-    """
-    return f"{city}的天气是晴朗的，温度是25摄氏度"
-
-@before_model
-def trim_messages(state: AgentState, runtime: Runtime) -> dict:
-    # 打印当前消息
-    print("当前state：", state)
-    print("当前runtime：", runtime)
-
-    messages = state["messages"]
-    if len(messages) > 5:
-        # 保留最后3条消息
-        retain_msg_count = 3
-
-        # 如果倒数第3条消息是工具调用，那么就保留最后2条消息
-        if messages[-retain_msg_count].type == "tool":
-            retain_msg_count =2
-
-        #删除的消息
-        print("删除的消息：", messages[:-retain_msg_count])
-
-        # 删除消息
-        return {"messages": [RemoveMessage(id=msg.id) for msg in messages[:-retain_msg_count]]}
-    return None
-
-agent = create_agent(
-    model=deepseek_llm,
-    tools=[get_weather],
-    middleware=[trim_messages],
-    checkpointer=InMemorySaver()
-)
-
-config = {"configurable": {"thread_id": "session_001"}}
-
-# 模拟对话
-response1 = agent.invoke({"messages": [{"role": "user", "content": "你好，我是张三"}]}, config=config)
-print(response1["messages"][-1].content)
-print("***"*20)
-response2 = agent.invoke({"messages": [{"role": "user", "content": "今天北京天气好吗？"}]}, config=config)
-print(response2["messages"][-1].content)
-print("***"*20)
-response3 = agent.invoke({"messages": [{"role": "user", "content": "上海天气怎么样？"}]}, config=config)
-print(response3["messages"][-1].content)
-print("***"*20)
-final_response = agent.invoke({"messages": [{"role": "user", "content": "我的名字叫什么？"}]}, config=config)
-print(final_response["messages"][-1].content)
-```
-
-该代码运行结果如下：
-
-![image.png](/langchain/images/ch4-memory-short-16.jpg)
-
 以上代码注意如下几点：
 
 1. @before\_model中间件标记的函数在调用大模型前执行。trim\_messages方法返回修改后的消息列表，消息格式为“{"messages": [...]}”
@@ -922,70 +173,6 @@ Delete Message（消息删除）需要在与**AI大模型对话完**后决定是
 
 如下案例构建的Agent，只要用户提出“删除历史聊天记录”就会自动清空该用户所有聊天历史记录。实现原理：用户进行对话时传入自定义状态“delete\_history：False”，当后续用户对话中输入“删除历史聊天记录”后，调用对应工具来更新该自定义状态，然后通过@after\_modle中间件来获取该自定义状态的值从而决定是否清空历史聊天记录。
 
-```python
-from langchain.agents import create_agent, AgentState
-from langchain.agents.middleware import after_model
-from langchain.messages import RemoveMessage, AIMessage
-from langchain_core.tools import tool
-from langgraph.checkpoint.memory import InMemorySaver
-from langgraph.graph.message import REMOVE_ALL_MESSAGES
-from langgraph.prebuilt import ToolRuntime
-from langgraph.runtime import Runtime
-from langgraph.types import Command
-
-from init_llm import deepseek_llm
-
-@tool
-def get_weather(city: str) -> str:
-    """获取指定城市的天气"""
-    return f"{city}的天气是晴朗的，温度是25摄氏度"
-
-@tool
-def update_delete_history_state(runtime: ToolRuntime, delete_history: bool) -> Command:
-    """是否清空聊天历史记录"""
-    return Command(update={
-        "delete_history": delete_history,
-        "messages": [ToolMessage(content=f"已更新删除聊天历史记录状态：{delete_history}",
-                                 tool_call_id=runtime.tool_call_id)],
-    })
-
-# 自定义状态：是否需要清空历史
-class CustomState(AgentState):
-    delete_history: bool
-
-# @after_model 中间件：delete_history=True 时删除全部消息，仅保留一条 AI 提示
-@after_model
-def delete_messages(state: AgentState, runtime: Runtime) -> dict:
-    if state.get("delete_history"):
-        return {
-            "delete_history": False,
-            "messages": [
-                RemoveMessage(id=REMOVE_ALL_MESSAGES),      # 清空所有历史消息
-                AIMessage(content="聊天历史记录已删除，我们重新开始，有什么可以帮您？"),
-            ],
-        }
-    return None
-
-agent = create_agent(
-    model=deepseek_llm,
-    tools=[get_weather, update_delete_history_state],
-    middleware=[delete_messages],
-    checkpointer=InMemorySaver(),
-    state_schema=CustomState,
-)
-
-config = {"configurable": {"thread_id": "session_001"}}
-r1 = agent.invoke({"messages": [{"role": "user", "content": "你好，我是张三"}], "delete_history": False}, config=config)
-r2 = agent.invoke({"messages": [{"role": "user", "content": "我的名字叫什么？"}]}, config=config)   # 记得张三
-r3 = agent.invoke({"messages": [{"role": "user", "content": "请给我删除聊天历史记录"}]}, config=config)
-r4 = agent.invoke({"messages": [{"role": "user", "content": "我的名字叫什么？"}]}, config=config)   # 已忘记
-print(r2["messages"][-1].content, r4["messages"][-1].content)
-```
-
-以上代码运行结果如下：
-
-![image.png](/langchain/images/ch4-memory-short-17.jpg)
-
 以上代码注意如下几点：
 
 1. 只要调用完大模型后就会执行@after\_model中间件对应的函数delete\_messages。
@@ -997,20 +184,6 @@ print(r2["messages"][-1].content, r4["messages"][-1].content)
 消息截断和消息删除解决长对话token超出LLM上下文方式会大大减少对话过程中token数量，但会导致历史消息丢失，那有没有一种方式既能减**少对话中的token消耗**，又尽可能**不丢失历史关键消息**？Summarize Message(消息摘要）的出现正是为了在“保留历史信息”与“控制 token 消耗”之间找到平衡，消息摘要方式通过 LLM 生成对话历史的浓缩摘要，替代原始的旧消息，既减少了 token 占用，又保留了核心上下文。
 
 Summarize Message（消息摘要）是通过LangChain中的**内置SummarizationMiddleware中间件**进行完成，该中间件可以自动压缩对话历史，通过生成摘要替代旧消息，在保留关键上下文的同时减少 token 消耗，使用方式如下：
-
-```python
-agent = create_agent(
-    model="gpt-4.1",
-    tools=[...],
-    middleware=[
-        SummarizationMiddleware(
-            model="gpt-4.1-mini",  # 摘要生成模型
-            trigger=("tokens", 4000),  # 触发条件：token ≥4000
-            keep=("messages", 20)  # 保留最近20条消息
-        ),
-    ],
-)
-```
 
 SummarizationMiddleware支持的参数解释如下，具体可以参考：<https://docs.langchain.com/oss/python/langchain/middleware/built-in#summarization>
 
@@ -1027,91 +200,11 @@ SummarizationMiddleware支持的参数解释如下，具体可以参考：<https
 
 该案例中使用@before\_model/@after\_model在调用模型前/后打印对应的消息信息，方便观察摘要处理结果。
 
-```python
-from langchain.agents import create_agent, AgentState
-from langchain.agents.middleware import after_model, SummarizationMiddleware, before_model
-from langchain_core.tools import tool
-from langgraph.checkpoint.memory import InMemorySaver
-from langgraph.runtime import Runtime
-
-from init_llm import deepseek_llm
-
-@before_model
-def print_before_model_state(state: AgentState, runtime: Runtime) -> dict|None:
-    # 打印当前消息
-    print("before_model_state：", state)
-
-    messages = state["messages"]
-
-    return {"messages": messages}
-
-@after_model
-def print_after_model_state(state: AgentState, runtime: Runtime) -> dict|None:
-    # 打印当前消息
-    print("after_model_state：", state)
-
-    messages = state["messages"]
-
-    return {"messages": messages}
-
-@tool
-def get_weather(city: str) -> str:
-    """
-    获取指定城市的天气
-    Args:
-        city (str): 要查询天气的城市名称
-
-    Returns:
-        str: 包含城市天气信息的字符串
-    """
-    return f"{city}的天气是晴朗的，温度是25摄氏度"
-
-agent = create_agent(
-    model=deepseek_llm,
-    tools=[get_weather],
-    middleware=[
-        print_before_model_state,
-        print_after_model_state,
-        SummarizationMiddleware(
-            model=deepseek_llm,
-            trigger=('messages',5), # 当消息数量超过5条时触发总结
-            keep=('messages', 2),   # 保留最后2条消息
-            summary_prompt="请总结以下对话内容：{messages}"
-        )
-    ],
-    checkpointer=InMemorySaver()
-)
-
-config = {"configurable": {"thread_id": "session_001"}}
-
-# 模拟对话
-response1 = agent.invoke({"messages": [{"role": "user", "content": "你好，我是张三"}],}, config=config)
-print(response1["messages"][-1].content)
-
-print("***"*20)
-response2 = agent.invoke({"messages": [{"role": "user", "content": "今天北京天气好吗？"}]}, config=config)
-print(response2["messages"][-1].content)
-
-print("***"*20)
-response3 = agent.invoke({"messages": [{"role": "user", "content": "我的名字叫什么？"}]}, config=config)
-print(response3["messages"][-1].content)
-```
-
-以上代码运行结果如下：
-
 第一次对话输出结果：历史消息数没有达到5条，不进行摘要总结。
-
-![image.png](/langchain/images/ch4-memory-short-18.jpg)
 
 第二次对话输出结果：涉及到调用工具，会多次与大模型交互，会输出多次“before\_model\_state”/“after\_model\_state”，到消息达到5条时，保留最后2条消息，对之前消息进行摘要总结。
 
-![image.png](/langchain/images/ch4-memory-short-19.jpg)
-
-![image.png](/langchain/images/ch4-memory-short-20.jpg)
-
 第三次对话输出结果：消息达到5条时，保留最后2条消息，对之前消息进行摘要总结。
-
-![image.png](/langchain/images/ch4-memory-short-21.jpg)
 
 以上代码注意如下几点：
 
@@ -1126,76 +219,8 @@ Custom Strategies 自定义策略可以通过中间件@before\_model/@after\_mod
 
 如下案例中，通过@after\_model中间件实现自定义摘要策略，保留最近2条消息，并对最近2条消息之前的所有消息进行摘要，摘要时使用“通义千问”模型。特别注意的是保留的最近2条消息中需要保证完整工具链调用，避免工具调用链截断导致逻辑错误。
 
-```python
-from langchain.agents import create_agent, AgentState
-from langchain.agents.middleware import after_model, before_model
-from langchain_core.messages import RemoveMessage, ToolMessage, SystemMessage
-from langchain_core.tools import tool
-from langgraph.checkpoint.memory import InMemorySaver
-from langgraph.graph.message import REMOVE_ALL_MESSAGES
-from langgraph.runtime import Runtime
-
-from init_llm import deepseek_llm, tongyi_llm
-
-@tool
-def get_weather(city: str) -> str:
-    """获取指定城市的天气"""
-    return f"{city}的天气是晴朗的，温度是25摄氏度"
-
-@before_model
-def print_before_model_state(state: AgentState, runtime: Runtime) -> dict | None:
-    print("before_model_state：", state["messages"])
-    return None
-
-# 自定义摘要策略：消息数 > threshold 时，把早期消息摘要成一条 SystemMessage，保留最近 N 条
-@after_model
-def custom_summarizer(state: AgentState, runtime) -> dict | None:
-    messages = state["messages"]
-    threshold = 5     # 触发摘要的阈值
-    max_retain = 2    # 保留最近 N 条
-
-    if len(messages) <= threshold:
-        return None
-
-    recent_messages = messages[-max_retain:]
-    # 保证最近消息的第一条不是 ToolMessage（工具调用链要完整）
-    while isinstance(recent_messages[0], ToolMessage):
-        max_retain += 1
-        recent_messages = messages[-max_retain:]
-
-    early_messages = messages[:-max_retain]
-    summary_prompt = f"""请将以下对话总结成一段简洁摘要（不超过200字，中文、第三人称）：
-{"".join(f"{msg.type}: {msg.content}" for msg in early_messages)}
-"""
-    try:
-        summary_response = tongyi_llm.invoke(summary_prompt)
-        summary_message = SystemMessage(content=f"对话摘要: {summary_response.content}")
-        # 用 [摘要 + 最近消息] 替换全部历史
-        return {"messages": [RemoveMessage(id=REMOVE_ALL_MESSAGES), summary_message, *recent_messages]}
-    except Exception as e:
-        print(f"摘要生成失败: {e}")
-        return None
-
-agent = create_agent(
-    model=deepseek_llm,
-    tools=[get_weather],
-    middleware=[print_before_model_state, custom_summarizer],
-    checkpointer=InMemorySaver(),
-)
-
-config = {"configurable": {"thread_id": "session_001"}}
-for q in ["你好，我是张三", "今天北京天气好吗？", "我的名字叫什么？"]:
-    r = agent.invoke({"messages": [{"role": "user", "content": q}]}, config=config)
-    print(r["messages"][-1].content)
-```
-
-以上代码运行结果如下：
-
-![image.png](/langchain/images/ch4-memory-short-22.jpg)
-
 以上代码注意点如下：
 
 1. 在@after\_model中间件中，保留最近N条消息时，特别要注意保留完整的“AIMessage→ToolMessage...→AIMessage”工具链调用，避免截断导致逻辑断裂。例如，将“ToolMessage→AIMessage”传递给大模型时，由于工具链逻辑断裂，会导致报错。
 2. 对话摘要组织成**SystemMessage传递**给大模型使用，也可以组织成**HumanMessage**。
 3. @after\_model中间件方法最终返回最终的messages消息中，REMOVE\_ALL\_MESSAGES表示清空整个对话历史，\*new\_messages展开为新的消息列表，即最终返回了“摘要消息+保留的最近消息”。
-

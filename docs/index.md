@@ -3,27 +3,31 @@ layout: home
 
 hero:
   name: 知识库笔记
-  text: 个人学习笔记
-  tagline: LangChain / LangGraph / RAG —— 从原理到实战的完整笔记
+  text: 大模型应用学习与项目实践
+  tagline: LangChain、LangGraph 与 RAG，从基础概念到项目方案
   actions:
     - theme: brand
       text: 开始阅读
       link: /langchain/
     - theme: alt
-      text: RAG 检索增强
+      text: 浏览 RAG 项目
       link: /rag/
 
 features:
   - icon: 🔗
-    title: LangChain AI Agent 框架
-    details: 9 章完整课程笔记：模型、Agent 与工具、短期/长期记忆、人机协同、安全护栏、Runtime、MCP。
+    title: LangChain
+    details: 模型调用、Agent、记忆、人机协同、安全护栏、Runtime 与 MCP。
     link: /langchain/
   - icon: 🕸️
-    title: LangGraph 状态机智能体
-    details: 学习脉络梳理 + 9 章：快速入门、工作模式、Checkpointer/Store、容错、流式输出、人工介入、子图、时间旅行。
+    title: LangGraph
+    details: 状态图编排、持久化、容错、流式输出、人机介入、子图与时间旅行。
     link: /langgraph/
+  - icon: 🧳
+    title: 携程助手项目
+    details: 携程智能助手项目配套资料与项目背景文档。
+    link: /rag/#携程助手项目
   - icon: 📚
-    title: RAG 检索增强生成
-    details: RAG 完整课件、Hybrid Fusion 混合检索、SemanticChunker 语义分块、多模态 RAG 流程，附 PDF 与示例代码。
+    title: RAG 项目
+    details: 传统 RAG 检索增强、多模态文档解析与问答流程。
     link: /rag/
 ---

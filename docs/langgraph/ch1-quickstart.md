@@ -16,8 +16,6 @@ LangChain 和 LangGraph 并不是二选一的关系，而是不同层级的互�
 
 下图展示了 LangChain 产品栈中各产品的层次关系：
 
-![image.png](/langgraph/images/ch1-quickstart-01.jpg)
-
 从下往上，由LangGraph（封装少，灵活性高）到DeepAgent（封装多，灵活性低）越往上越“省事”，越往下越“自由”。Deep Agents适合快速交付，标准场景；LangChain适合定制Agent，组合模型/工具场景；LangGraph适合复杂流程，需要精确控制场景。此外，LangSmith提供追踪、评估、部署Agent能力。
 
 LangGraph文档地址如下：<https://docs.langchain.com/oss/python/langgraph/overview>
@@ -52,14 +50,6 @@ LangGraph 要求 Python 3.10+，本课程使用 Python 3.13.11，环境基于 co
 
 ### **1.3.1. 创建python环境**
 
-```bash
-# 创建名为 langgraph_course 的 conda 环境
-conda create --name langgraph_course python=3.13.11
-
-# 激活环境
-conda activate langgraph_course
-```
-
 注意：如果已经有了LangChain课程配套的 conda 环境（如 langchain\_study），可以复用。
 
 ### **1.3.2. 创建项目及配置**
@@ -70,29 +60,9 @@ conda activate langgraph_course
 
 在IDEA中创建LangGraphProject项目并指定python环境为“langgraph\_course”。
 
-![image.png](/langgraph/images/ch1-quickstart-02.jpg)
-
 **2) 安装必要依赖**
 
 想要正常使用LangGraph还需要在该环境中安装如下依赖。
-
-```bash
-# 切换conda环境
-conda activate langgraph_course
-
-#安装依赖
-# LangChain（提供模型接口和工具定义）
-pip install langchain==1.3.14 -i https://pypi.tuna.tsinghua.edu.cn/simple
-
-# DeepSeek 模型集成（本课程使用的模型）
-pip install langchain-deepseek==1.1.0 -i https://pypi.tuna.tsinghua.edu.cn/simple
-
-# 环境变量管理
-pip install python-dotenv==1.2.2 -i https://pypi.tuna.tsinghua.edu.cn/simple
-
-# LangGraph 核心包
-pip install langgraph==1.2.9 -i https://pypi.tuna.tsinghua.edu.cn/simple
-```
 
 注意：langchain-deepseek 是使用deepseek大模型必要依赖，dotenv是从项目根目录.env文件中加载自定义环境变量必要依赖。
 
@@ -100,59 +70,13 @@ pip install langgraph==1.2.9 -i https://pypi.tuna.tsinghua.edu.cn/simple
 
 在项目根目录下创建“.env”文件并写入如下内容，该文件中后续配置一些大模型的API\_KEY和BASE\_URL。
 
-```bash
-DEEPSEEK_API_KEY=sk-xxxx
-DEEPSEEK_BASE_URL=https://api.deepseek.com
-```
-
 **4) 创建“env_**utils.py****”文件**
 
 该文件中通过dotenv加载并获取.env文件中配置的环境变量，后续方便在项目中使用这些环境变量配置的值。
 
-```python
-import os
-
-from dotenv import load_dotenv
-
-# override=True 确保.env文件优先
-load_dotenv(override=True)
-
-# 从环境变量读取配置
-DEEPSEEK_API_KEY = os.getenv("DEEPSEEK_API_KEY")
-DEEPSEEK_BASE_URL = os.getenv("DEEPSEEK_BASE_URL")
-```
-
 **5) 创建“init_**llm.py****”文件**
 
 LangGraph 本身不绑定任何模型提供商。本课程使用 LangChain 的 init\_chat\_model 函数来统一初始化模型，底层对接 DeepSeek。如下，创建deepseek LLM。
-
-```python
-"""
-init_chat_model 初始化聊天模型
-"""
-from langchain.chat_models import init_chat_model
-from langchain_core.language_models import BaseChatModel
-
-from env_utils import DEEPSEEK_API_KEY
-
-deepseek_llm: BaseChatModel = init_chat_model(
-    model="deepseek-v4-pro",
-    model_provider="deepseek",
-    api_key=DEEPSEEK_API_KEY,
-    extra_body={
-        "thinking": {"type": "disabled"}  # 关闭思考模式
-    }
-)
-
-deepseek_llm_flash: BaseChatModel = init_chat_model(
-    model="deepseek-v4-flash",
-    model_provider="deepseek",
-    api_key=DEEPSEEK_API_KEY,
-    extra_body={
-        "thinking": {"type": "disabled"}  # 关闭思考模式
-    }
-)
-```
 
 ## 1.4. **Graph API 快速入门**
 
@@ -161,61 +85,6 @@ Graph API 是 LangGraph 提供的一种 Agent 构建方式，其设计理念是"
 ### **1.4.1. LangGraph案例**
 
 下面通过一个最简单的例子来理解这几个概念。先从最基础的结构开始——**一个节点、两条边、一次调用**。如下这个例子会让 LLM 回答一句话，虽然简单，但包含了所有 LangGraph 图的基本元素。
-
-```python
-"""
-LangGraph Hello World
-最简单的 LangGraph 图——一个节点、两条边、一次调用
-"""
-from langchain.messages import HumanMessage
-from langgraph.graph import StateGraph, MessagesState, START, END
-
-from init_llm import deepseek_llm
-
-# 定义节点函数：调用 LLM 并返回响应
-def call_model(state: MessagesState):
-    """调用大模型，将返回消息追加到状态中"""
-    print("state:",state)
-    response = deepseek_llm.invoke(state["messages"])
-    return {"messages": [response]}
-
-# 构建图
-graph_builder = StateGraph(MessagesState)
-# 添加节点：call_model 节点，用于调用大模型
-graph_builder.add_node("call_model", call_model)
-# 添加边：从 START 节点到 call_model 节点
-graph_builder.add_edge(START, "call_model")
-# 添加边：从 call_model 节点到 END 节点
-graph_builder.add_edge("call_model", END)
-# 编译图
-graph = graph_builder.compile()
-
-# 运行
-if __name__ == "__main__":
-    # result = graph.invoke(
-    #     {"messages": [HumanMessage(content="请用一句话介绍你自己。")]}
-    # )
-
-    result = graph.invoke(
-        {"messages": [{"role": "user", "content": "请用一句话介绍你自己。"}]}
-    )
-
-    print("result:",result)
-
-    for msg in result["messages"]:
-        msg.pretty_print()
-```
-
-以上代码运行结果如下：
-
-```text
-================================ Human Message =================================
-
-请用一句话介绍你自己。
-================================== Ai Message ==================================
-
-我是 DeepSeek，由深度求索公司创造的 AI 助手，免费为你提供智能、准确的对话服务。
-```
 
 代码中注意如下几点：
 
@@ -231,11 +100,6 @@ if __name__ == "__main__":
 
 上面的例子中使用了 **MessagesState**，该对象是 LangGraph 预置的状态类型，其作用就是**存储LangGraph中的状态信息**。其默认定义如下（源码langgraph/graph/message.py）：
 
-```python
-class MessagesState(TypedDict):
-    messages: Annotated[list[AnyMessage], add_messages]
-```
-
 这个定义中的“**messages:Annotated[list[AnyMessage], add\_messages]**”告诉 LangGraph：当多个节点都向 messages 写入数据时，使用 **add\_messages** 函数（归并器）来**合并新旧数据**，而不是直接覆盖。
 
 在 LangGraph 中，状态中的每个字段都可以指定一个归并器（Reducer），它决定了"收到新数据时如何与旧数据合并"。**常用的归并器**包括：
@@ -247,50 +111,13 @@ class MessagesState(TypedDict):
 
 add\_messages 和 operator.add 在"追加消息"这个基本行为上表现一致，但前者多了 **ID 去重和格式转换**能力。
 
-```python
-class MessagesState(TypedDict):
-    messages: Annotated[list[AnyMessage], operator.add]
-    llm_calls: int   # 额外字段：记录 LLM 调用次数，未指定归并器 → 覆盖语义
-```
-
 注意这里的 llm\_calls 字段：它没有指定归并器，因此每次节点返回新值时直接覆盖旧值。一个状态中可以同时混用不同归并策略的字段——消息用追加，计数器用覆盖。
 
 #### **1.4.2.2. 关于graph.invoke**
 
 构建好graph后，最后调用graph时执行“graph.invoke(...)”,invoke() 传的永远是图的初始状态，状态长什么样取决于StateGraph(XXX) 里的 XXX对象。
 
-例如前面Hello World的状态定义：
-
-```python
-... ...
-#MessagesState 只有一个字段：messages
-class MessagesState(TypedDict):
-    messages: Annotated[list[AnyMessage], add_messages]
-
-# 构建图
-graph_builder = StateGraph(MessagesState)
-... ...
-```
-
-MessagesState 只有一个字段：messages，所以 invoke 必须传入 {"messages": [...]}这种内容，如果在构建Graph的时候使用其他状态类，graph.invoke()时需要传入该状态类包含的属性（可以是一个或者多个），例如：
-
-```python
-# Person相关状态定义
-class PersonState(TypedDict):
-    name: str          # ← 不是 messages，是业务字段
-    gender: str                 # ← 性别
-    question : str
-```
-
 状态里根本没有 messages 字段，有的是 name、gender、question字段，所以 invoke 传入的就是这些：
-
-```python
-graph.invoke({
-    "name": "张三",
-    "question": "请给我写一篇自我介绍",
-    ... ...
-})
-```
 
 一句话总结就是：StateGraph(XXX) 定义了状态结构，graph.invoke() 传入该结构的初始值,即：初始状态，这个传入内容就是XXX 类定义的字段。
 
@@ -300,137 +127,7 @@ graph.invoke({
 
 这个 Agent 的执行流程如下：
 
-![image.png](/langgraph/images/ch1-quickstart-03.jpg)
-
 LLM 节点和工具节点之间形成一个循环：LLM 分析问题决定调用工具 → 工具节点执行调用并返回结果 → LLM 根据工具结果决定是继续调用工具还是给出最终答案。当 LLM 不再发出工具调用时，条件边将执行导向 END 结束。
-
-```python
-"""
-Graph API 计算器 Agent
-演示使用 StateGraph 构建一个带工具调用的 Agent ，LLM 决定是否调用工具，工具执行后 LLM 再次推理，循环直到给出最终答案。
-"""
-
-from typing import Annotated, Literal
-import operator
-from langchain.tools import tool
-from langchain.messages import HumanMessage, SystemMessage, ToolMessage, AnyMessage
-from langgraph.graph import StateGraph, START, END, add_messages
-from typing_extensions import TypedDict
-
-from init_llm import deepseek_llm
-
-# 1. 定义工具
-@tool
-def add(a: int, b: int) -> int:
-    """两个整数相加。参数 a: 第一个整数，b: 第二个整数"""
-    return a + b
-
-@tool
-def multiply(a: int, b: int) -> int:
-    """两个整数相乘。参数 a: 第一个整数，b: 第二个整数"""
-    return a * b
-
-@tool
-def divide(a: int, b: int) -> float:
-    """两个整数相除。参数 a: 被除数，b: 除数"""
-    return a / b
-
-# 工具列表和工具名索引
-tools = [add, multiply, divide]
-# 工具名索引，用于根据工具名快速查找工具
-tools_by_name = {t.name: t for t in tools}
-model_with_tools = deepseek_llm.bind_tools(tools)
-
-# 2. 定义状态
-class CalculatorState(TypedDict):
-    """计算器 Agent 的状态，消息列表使用 operator.add 做追加合并"""
-    messages: Annotated[list[AnyMessage], operator.add]
-
-# 3. 定义节点
-def llm_call(state: CalculatorState) -> dict:
-    """LLM 节点：调用模型，决定是调用工具还是直接回答"""
-    response = model_with_tools.invoke(
-        [SystemMessage(content="你是一个数学计算助手。请使用工具完成计算并给出最终答案。")]
-        + state["messages"]
-    )
-    return {"messages": [response]}
-
-def tool_node(state: CalculatorState) -> dict:
-    """工具节点：执行 LLM 请求的工具调用"""
-    last_message = state["messages"][-1]
-    results = []
-    for tool_call in last_message.tool_calls:
-        tool = tools_by_name[tool_call["name"]]
-        result = tool.invoke(tool_call["args"])
-        results.append(ToolMessage(content=str(result), tool_call_id=tool_call["id"]))
-    return {"messages": results}
-
-# 4. 路由逻辑（条件边）
-def should_continue(state: CalculatorState) -> Literal["tool_node", END]:
-    """检查最后一条消息，如果有 tool_calls 则进入工具节点，否则结束"""
-    last_message = state["messages"][-1]
-    # 检查是否有 tool_calls 且 tool_calls 不为空
-    if hasattr(last_message, "tool_calls") and last_message.tool_calls:
-        return "tool_node"
-    return END
-
-# 5. 构建和编译图
-builder = StateGraph(CalculatorState)
-builder.add_node("llm_call", llm_call)
-builder.add_node("tool_node", tool_node)
-
-builder.add_edge(START, "llm_call")
-builder.add_conditional_edges("llm_call", should_continue, ["tool_node", END])
-builder.add_edge("tool_node", "llm_call")
-
-agent = builder.compile()
-
-# 6. 运行
-if __name__ == "__main__":
-    # 如下方式报错，因为状态中指定的是operator.add，不能直接使用字典
-    # result = agent.invoke({"messages": [{"role": "user", "content": "请帮我算一下：(3 + 5) * 2 的结果是多少"}]})
-    result = agent.invoke({"messages": [HumanMessage(content="请帮我算一下：(3 + 5) * 2 的结果是多少")]})
-
-    for msg in result["messages"]:
-        msg.pretty_print()
-```
-
-以上代码运行后输出结果如下：
-
-```text
-================================ Human Message =================================
-
-请帮我算一下：(3 + 5) * 2 的结果是多少
-================================== Ai Message ==================================
-
-好的，我们先算括号里的加法，再乘以 2。
-Tool Calls:
-  add (call_00_J4W7q1mQSHnSZUvlbDM71502)
- Call ID: call_00_J4W7q1mQSHnSZUvlbDM71502
-  Args:
-    a: 3
-    b: 5
-================================= Tool Message =================================
-
-8
-================================== Ai Message ==================================
-
-3 + 5 = 8，接下来乘以 2：
-Tool Calls:
-  multiply (call_00_6vuEWl7QPrU13hx9ySDT8711)
- Call ID: call_00_6vuEWl7QPrU13hx9ySDT8711
-  Args:
-    a: 8
-    b: 2
-================================= Tool Message =================================
-
-16
-================================== Ai Message ==================================
-
-最终结果是 **16**。
-
-计算过程：(3 + 5) × 2 = 8 × 2 = **16**。
-```
 
 从对话记录中可以清晰地看到 Agent 的推理过程：LLM 先分析表达式，决定先算加法 → 调用 add 工具得到 8 → 再决定算乘法 → 调用 multiply 工具得到 16 → 给出最终答案。
 
@@ -452,125 +149,6 @@ Functional API 只有两个核心装饰器：entrypoint 和 task：
 
 - **@entrypoint()**：标记 Agent 的**入口函数**。一个 Agent 只有一个入口函数，它定义了整个 Agent 的**执行逻辑**。
 - **@task**：标记一个可以**被 Agent 调度的任务函数**。调用@task函数不会立即执行——它将任务提交给 LangGraph 调度并返回一个Future对象，调用“.result()”等待并获取结果。这种设计让**多个任务可以并发执行**。
-
-在 Functional API 中，不需要手动定义状态类型、节点、边——LangGraph 会自动追踪任务之间的依赖关系和数据流。下面是同一个计算器 Agent 的 Functional API 版本。对比 Graph API 版本，能更直观地感受两种风格的差异：
-
-```python
-"""
-Functional API 计算器 Agent
-使用 @entrypoint + @task 构建带工具调用的 Agent。
-"""
-
-from langchain.tools import tool
-from langchain.messages import HumanMessage, SystemMessage, ToolMessage
-from langchain_core.messages import BaseMessage
-from langgraph.func import entrypoint, task
-from langgraph.graph import add_messages
-
-from init_llm import deepseek_llm
-
-# 1. 定义工具
-@tool
-def add(a: int, b: int) -> int:
-    """两个整数相加"""
-    return a + b
-
-@tool
-def multiply(a: int, b: int) -> int:
-    """两个整数相乘"""
-    return a * b
-
-@tool
-def divide(a: int, b: int) -> float:
-    """两个整数相除"""
-    return a / b
-
-tools = [add, multiply, divide]
-tools_by_name = {t.name: t for t in tools}
-model_with_tools = deepseek_llm.bind_tools(tools)
-
-# 2. 定义 @task 装饰的任务函数
-@task
-def call_model(messages: list[BaseMessage]) -> BaseMessage:
-    """调用 LLM，返回响应消息"""
-    return model_with_tools.invoke(
-        [SystemMessage(content="你是一个数学计算助手。请使用工具完成计算并给出最终答案。")]
-        + messages
-    )
-
-@task
-def execute_tool(tool_call: dict) -> ToolMessage:
-    """执行单个工具调用"""
-    tool = tools_by_name[tool_call["name"]]
-    result = tool.invoke(tool_call["args"])
-    return ToolMessage(content=str(result), tool_call_id=tool_call["id"])
-
-# 3. 定义 @entrypoint 入口函数（Agent 主循环）
-@entrypoint()
-def calculator_agent(messages: list[BaseMessage]) -> list[BaseMessage]:
-    """计算器 Agent：在 while 循环中反复执行 LLM→工具→LLM"""
-    response = call_model(messages).result()
-
-    while True:
-        if not response.tool_calls:
-            # 没有工具调用:最终答案，退出循环
-            break
-
-        # 并行执行所有工具调用
-        tool_futures = [execute_tool(tc) for tc in response.tool_calls]
-        tool_results = [f.result() for f in tool_futures]
-
-        # 用 add_messages 合并消息列表，自动处理追加语义
-        messages = add_messages(messages, [response] + tool_results)
-        response = call_model(messages).result()
-
-    # add_messages: 合并最终答案
-    return add_messages(messages, response)
-
-# 4. 运行
-if __name__ == "__main__":
-    final_messages = calculator_agent.invoke([HumanMessage(content="请帮我算一下：100 除以 4 再乘以 3 的结果是多少？")])
-    print("--- 完整对话记录 ---")
-    for msg in final_messages:
-        msg.pretty_print()
-```
-
-以上代码运行结果如下：
-
-```text
-================================ Human Message =================================
-
-请帮我算一下：100 除以 4 再乘以 3 的结果是多少？
-================================== Ai Message ==================================
-
-我来分步计算：先算 100 除以 4，再将结果乘以 3。
-Tool Calls:
-  divide (call_00_qbiQWy615hk7FoXCqJnj0942)
- Call ID: call_00_qbiQWy615hk7FoXCqJnj0942
-  Args:
-    a: 100
-    b: 4
-================================= Tool Message =================================
-
-25.0
-================================== Ai Message ==================================
-
-100 ÷ 4 = 25，接下来乘以 3：
-Tool Calls:
-  multiply (call_00_bHm2KTVYUbkWIpvxnW829209)
- Call ID: call_00_bHm2KTVYUbkWIpvxnW829209
-  Args:
-    a: 25
-    b: 3
-================================= Tool Message =================================
-
-75
-================================== Ai Message ==================================
-
-计算结果如下：
-
-**100 ÷ 4 × 3 = 25 × 3 = 75**
-```
 
 代码注意如下几点：
 

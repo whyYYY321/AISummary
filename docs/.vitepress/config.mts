@@ -92,6 +92,13 @@ export default withMermaid(defineConfig({
             { text: 'SemanticChunker 语义分块', link: '/rag/semantic-chunker' },
             { text: '多模态 RAG 流程', link: '/rag/multimodal-rag' }
           ]
+        },
+        {
+          text: '项目资料',
+          items: [
+            { text: '携程智能助手项目', link: '/rag/ctrip-assistant' },
+            { text: 'GraphRAG + 多模态 RAG + Ragas', link: '/rag/graphrag-multimodal-rag-ragas' }
+          ]
         }
       ]
     },

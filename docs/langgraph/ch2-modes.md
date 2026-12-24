@@ -28,8 +28,6 @@
 
 拿到一个需求后，第一件事不是写代码，而是**画出业务流程图**，每个离散的步骤对应一个节点（一个单一职责的函数）。根据以上需求，可以画出如下流程图：
 
-![image.png](/langgraph/images/ch2-modes-01.jpg)
-
 以上流程图构建注意：划分节点的时候，尽量划分细一些，这样方便后续编写业务逻辑，最好**每个节点都是单一功能的函数**。
 
 **2) 第二步：识别操作类型**
@@ -76,206 +74,27 @@ LangGraph 中一共有四种节点类型，每一种解决一类特定问题：
 
 在邮件业务中，需要考虑各个节点使用到的状态数据：对话输入的邮件内容、邮件发送人、邮件分类结果、知识库搜索结果、邮件回复内容。所以状态设计如下：
 
-```python
-class EmailClassification(BaseModel):
-    """邮件分类结果"""
-    category: Literal["question", "bug", "billing", "other"] = Field(description="邮件类别")
-    urgency: Literal["low", "medium", "high"] = Field(description="紧急程度")
-    summary: str = Field(description="一句话摘要")
-
-class EmailState(TypedDict):
-    """邮件处理 Agent 的全局状态"""
-    sender: str  # 发件人
-    email_content: str # 邮件内容
-    classification: dict | None # 邮件分类结果
-    search_results: list[str] | None # 知识库搜索结果
-    email_response: str | None # 邮件回复内容
-```
-
 **4) 第四步：构建节点**
 
 在LangGraph中**节点**就是一个**接收状态、返回更新的函数**。下面分别实现各个节点。
 
 - classify\_email:LLM节点。调用LLM分析邮件紧急程度和类别。
 
-```python
-def classify_email(state: EmailState) -> Command[Literal["search_info", "email_reply"]]:
-    """分类邮件意图并路由"""
-    result = classifier.invoke(f"""
-        分析以下客户邮件，给出分类和紧急程度：
-        发件人：{state['sender']}
-        内容：{state['email_content']}
-    """)
-    # model_dump() 方法将 Pydantic 模型对象转成普通 Python 字典
-    classification = result.model_dump()
-    # 紧急问题跳过知识库搜索，直接进入回复生成
-    if classification["urgency"] in ["high"]:
-        return Command(update={"classification": classification}, goto="email_reply")
-    return Command(update={"classification": classification}, goto="search_info")
-```
-
 该节点最后返回**Command对象**，Command对象同时指定状态更新和下一节点。Command 的 goto 参数决定了"做完这事下一步去哪个节点"，不需要在图层面再用 conditional\_edges 重复声明。返回类型注解 Command[Literal["search\_info", "email\_reply"]] 声明了这个节点所有可能的去向，LangGraph 用它来构建图的拓扑。
 
 - search\_info:数据节点。去知识库中检索匹配的帮助文档。
 
-```python
-def search_info(state: EmailState) -> Command[Literal["email_reply"]]:
-    """搜索知识库（这里模拟实现，实际应接入向量数据库或全文检索）"""
-    category = state.get("classification", {}).get("category", "")
-
-    data = {
-        "question": ["FAQ文档1：密码重置方法，进入设置→安全→修改密码"],
-        "bug": ["已知Bug列表：XX功能异常，临时方案为重启应用"],
-        "billing": ["退款政策：7天内可申请全额退款，需提供订单号"],
-        "other": ["通用帮助：联系客服获取更多帮助"],
-    }
-
-    results = data.get(category, ["未找到相关文档"])
-
-    return Command(update={"search_results": results}, goto="email_reply")
-```
-
 - email\_reply:LLM节点。调用LLM生成邮件回复内容。
 
-```python
-def email_reply(state: EmailState) -> Command[Literal["review", END]]:
-    """草拟回复邮件"""
-    classification = state.get("classification", {})
-    search_results = state.get("search_results", [])
-    knowledge_context = "\n".join(f"  - {r}" for r in search_results) if search_results else "无"
-
-    prompt = f"""
-        你是专业客服代表。根据以下信息草拟回复邮件：
-        原始邮件：{state['email_content']}
-        分类：{classification.get('category')}, 紧急度：{classification.get('urgency')}
-        知识库参考：{knowledge_context}
-        要求：语气专业友好，直接解决问题。
-        """
-
-    response = deepseek_llm.invoke(prompt)
-
-    needs_review = classification.get("urgency") in ["high"]
-
-    return Command(
-        update={"email_response": response.content},
-        goto="review" if needs_review else END
-    )
-```
-
 - review\_email\_reply:用户输入节点。暂停，生成的邮件内容等待人工批准。
-
-```python
-def review_email_reply(state: EmailState) -> dict:
-    """人工审核节点（模拟：自动标记已审核）"""
-    # 实际系统中这里调用 interrupt() 等待人工操作
-    return {"email_response": state.get("email_response", "") + "\n\n[此回复已经通过管理员审核，如有疑问请联系客服]"}
-```
 
 **5) 第五步：连接成图**
 
 各节点实现好之后，图的连接非常简洁。对于内部已用 Command 指定 goto 的节点，不需要在图层面再用 conditional\_edges 重复声明：
 
-```python
-# 连接图
-builder = StateGraph(EmailState)
-builder.add_node("classify_email", classify_email) # 分类邮件意图并路由
-builder.add_node("search_info", search_info) # 搜索知识库
-builder.add_node("email_reply", email_reply) # 草拟回复邮件
-builder.add_node("review", review_email_reply) # 人工审核节点
-
-builder.add_edge(START, "classify_email") # 开始节点到分类邮件意图并路由
-builder.add_edge("review", END) # 人工审核节点到结束节点
-email_agent = builder.compile()
-```
-
 注意：classify\_email/search\_info/email\_reply 节点内部用 Command 声明了 goto，外部无需重复声明节点流向。
 
 ### **2.1.2. 完整案例代码**
-
-以上业务需求完整代码如下：
-
-```python
-"""客户支持邮件 Agent：分类 → 搜索 → 生成回复 → 审核路由"""
-from typing_extensions import Literal, TypedDict
-from langgraph.graph import StateGraph, START, END
-from langgraph.types import Command
-from pydantic import BaseModel, Field
-from init_llm import deepseek_llm
-
-# 1. 结构化输出模型 + 全局状态
-class EmailClassification(BaseModel):
-    """邮件分类结果"""
-    category: Literal["question", "bug", "billing", "other"] = Field(description="邮件类别")
-    urgency: Literal["low", "medium", "high"] = Field(description="紧急程度")
-    summary: str = Field(description="一句话摘要")
-
-class EmailState(TypedDict):
-    sender: str
-    email_content: str
-    classification: dict | None
-    search_results: list[str] | None
-    email_response: str | None
-
-classifier = deepseek_llm.with_structured_output(EmailClassification)
-
-# 2. 节点：节点内部用 Command(goto=...) 直接决定路由（无需条件边）
-def classify_email(state: EmailState) -> Command[Literal["search_info", "email_reply"]]:
-    result = classifier.invoke(f"分析客户邮件并分类。发件人：{state['sender']}；内容：{state['email_content']}")
-    classification = result.model_dump()
-    # 高紧急度跳过知识库搜索
-    goto = "email_reply" if classification["urgency"] == "high" else "search_info"
-    return Command(update={"classification": classification}, goto=goto)
-
-def search_info(state: EmailState) -> Command[Literal["email_reply"]]:
-    category = state.get("classification", {}).get("category", "")
-    data = {
-        "question": ["FAQ：进入设置→安全→修改密码"],
-        "bug": ["已知Bug：XX功能异常，临时方案重启应用"],
-        "billing": ["退款政策：7天内可申请全额退款"],
-        "other": ["通用帮助：联系客服"],
-    }
-    return Command(update={"search_results": data.get(category, ["未找到相关文档"])}, goto="email_reply")
-
-def email_reply(state: EmailState) -> Command[Literal["review", END]]:
-    context = "\n".join(state.get("search_results") or []) or "无"
-    response = deepseek_llm.invoke(
-        f"你是专业客服。原邮件：{state['email_content']}；知识库参考：{context}。草拟回复邮件。")
-    # 高紧急度需要人工审核
-    needs_review = state.get("classification", {}).get("urgency") == "high"
-    return Command(update={"email_response": response.content},
-                   goto="review" if needs_review else END)
-
-def review_email_reply(state: EmailState) -> dict:
-    """人工审核节点（实际用 interrupt() 等待人工）"""
-    return {"email_response": state.get("email_response", "") + "\n\n[已通过管理员审核]"}
-
-# 3. 建图：add_edge 只连固定边，动态跳转由 Command 控制
-builder = StateGraph(EmailState)
-builder.add_node("classify_email", classify_email)
-builder.add_node("search_info", search_info)
-builder.add_node("email_reply", email_reply)
-builder.add_node("review", review_email_reply)
-builder.add_edge(START, "classify_email")
-builder.add_edge("review", END)
-email_agent = builder.compile()
-
-if __name__ == "__main__":
-    test_emails = [
-        {"sender": "zs@example.com", "email_content": "我的账号被扣了两次费用，请立即退款！"},
-        {"sender": "ls@example.com", "email_content": "请问怎么修改登录密码？"},
-    ]
-    for email in test_emails:
-        result = email_agent.invoke(email)
-        print(result.get("classification"), "\n", result.get("email_response"))
-```
-
-代码运行结果如下：
-
-![image.png](/langgraph/images/ch2-modes-02.jpg)
-
-![image.png](/langgraph/images/ch2-modes-03.jpg)
-
-![image.png](/langgraph/images/ch2-modes-04.jpg)
 
 以上代码注意如下几点：
 
@@ -294,8 +113,6 @@ LangGraph 官方文档归纳了五种最常用的"图结构模板"，称为**工
 - **工作流**（Workflow）：**执行路径是预定的**。步骤按设计好的顺序走，可能在条件分支中有变化，但**整体骨架固定**。特点是**确定性**——你知道它每一步会做什么。适合"我知道怎么做，只需要自动化"的场景。
 - **Agent**：**执行路径是动态的**。LLM 自主决定调用哪些工具、调用多少次、什么时候结束。特点是**自主性**——它自己选择达成目标的路径。适合"我不确定具体怎么做，让 AI 自己探索"的场景。
 
-![image.png](/langgraph/images/ch2-modes-05.jpg)
-
 如上图中，最左边是**完全确定性**的工作流（比如流水线式的文档处理），最右边是**高度自主的 Agent**（比如开放式对话助手），大多数实际系统介于两者之间——**关键步骤走预定流程，细节处理交给 LLM 自主决策**。
 
 ### **2.2.1. 工作流模式一：提示链（Prompt Chaining）**
@@ -304,128 +121,15 @@ LangGraph 官方文档归纳了五种最常用的"图结构模板"，称为**工
 
 适用场景：任务可以**分解为多个有序的子步骤，且每步的输出是下一步的输入**。例如：文档翻译（翻译→校对→润色）、内容生成（大纲→正文→标题）、代码生成（需求分析→方案设计→代码编写→代码审查）。
 
-![image.png](/langgraph/images/ch2-modes-06.jpg)
-
 **案例：产品文案流水线（生成→字数判断→扩写→润色）**
 
-![image.png](/langgraph/images/ch2-modes-07.jpg)
-
 该案例中首先通过大模型节点来生成指定产品文案，然后判断该文案字数是否满足40字符，如果不满足则进行扩写文案，然后进行润色。
-```python
-# 提示链
-builder.add_edge(START, "generate_draft")
-builder.add_conditional_edges("generate_draft", check_length, {"Pass": END, "Fail": "expand_draft"})
-builder.add_edge("expand_draft", "polish_draft")
-builder.add_edge("polish_draft", END)
-```
-
-
-```python
-"""
-提示链（Prompt Chaining）
-业务：产品文案流水线——生成→字数判断→扩写→润色
-"""
-
-from init_llm import deepseek_llm
-from langgraph.graph import StateGraph, START, END
-from typing_extensions import TypedDict
-
-class CopywritingState(TypedDict):
-    product: str      # 产品名称
-    draft: str        # 初稿
-    expanded: str     # 扩写后
-    final: str        # 最终版
-
-def generate_draft(state: CopywritingState) -> dict:
-    """第一步：生成一句话文案初稿"""
-    msg = deepseek_llm.invoke(f"为产品[{state['product']}]写一句营销文案，只输出文案本身。")
-    return {"draft": msg.content}
-
-def check_length(state: CopywritingState) -> str:
-    """判断函数：检查文案字数是否达到发布标准（>= 40字为合格）"""
-    draft = state.get("draft", "")
-    if len(draft) >= 40:
-        return "Pass"   # 字数达标，直接结束
-    return "Fail"       # 字数不足，进入扩写流程
-
-def expand_draft(state: CopywritingState) -> dict:
-    """第二步：扩写文案，补充产品卖点"""
-    msg = deepseek_llm.invoke(
-        f"将这句文案扩写为60字左右，补充产品卖点和使用场景：\n {state['draft']}"
-    )
-    return {"expanded": msg.content}
-
-def polish_draft(state: CopywritingState) -> dict:
-    """第三步：润色定稿"""
-    msg = deepseek_llm.invoke(f"润色这段文案，使其更有感染力，保持60字左右：\n {state['expanded']}")
-    return {"final": msg.content}
-
-builder = StateGraph(CopywritingState)
-builder.add_node("generate_draft", generate_draft)
-builder.add_node("expand_draft", expand_draft)
-builder.add_node("polish_draft", polish_draft)
-
-builder.add_edge(START, "generate_draft")
-builder.add_conditional_edges("generate_draft", check_length, {"Pass": END, "Fail": "expand_draft"})
-builder.add_edge("expand_draft", "polish_draft")
-builder.add_edge("polish_draft", END)
-chain = builder.compile()
-
-png_data = chain.get_graph().draw_mermaid_png()
-
-with open("chain_graph.png", "wb") as f:
-    f.write(png_data)
-print("图片已保存到 chain_graph.png")
-
-if __name__ == "__main__":
-    print("Prompt Chaining模式：产品文案流水线")
-    print("=" * 60)
-    result = chain.invoke({"product": "降噪蓝牙耳机"})
-
-    print(f"\n初稿({len(result.get('draft', ''))}字): {result.get('draft', '')}")
-
-    if "expanded" in result and result.get("expanded"):
-        print(f"\n扩写后: {result['expanded']}")
-        print(f"\n最终版: {result['final']}")
-    else:
-        print("\n(初稿字数达标，直接采用)")
-```
-
-以上代码运行后结果：
 
 以上代码中**add\_conditional\_edges** 的第三个参数有两种写法：列表格式和字典格式。
 
 **列表格式**中路由函数直接返回节点名，如下：
 
-```python
-def should_continue(state) -> str:
-    last_msg = state["messages"][-1]
-    if last_msg.tool_calls:
-        return "tool_node"   # 返回的就是图里真实节点名
-    return END               # END 是值（"__end__"）
-
-builder.add_conditional_edges(
-    "llm_call",
-    should_continue,
-    ["tool_node", END]        # 列表：声明路由函数所有可能的返回值
-)
-```
-
 **字典格式**中路由函数返回一个"中间标签"，字典把它映射成真实节点名：
-
-```python
-def check_length(state) -> str:
-    draft = state.get("draft", "")
-    if len(draft) >= 40:
-        return "Pass"         # 这不是节点名，只是一个判定标签
-    return "Fail"             # 同样不是节点名
-
-builder.add_conditional_edges(
-    "generate_draft",
-    check_length,
-    {"Pass": END, "Fail": "expand_draft"}  # 字典：Pass对应END, Fail对应expand_draft
-)
-```
 
 这里 check\_length 返回的 "Pass" 和 "Fail" 不是图中真实节点名，只是两个有业务含义的标签，字典 {"Pass": END, "Fail": "expand\_draft"} 负责把标签映射成真实目标。同一个 add\_conditional\_edges 只能用一种格式——要么列表要么字典，两者不能混用。
 
@@ -437,109 +141,7 @@ builder.add_conditional_edges(
 
 在 Graph API 中，并行化的实现方式是：从同一个源节点出发，**向多个不同节点添加边**——这些节点会在同一步并行执行。所有并行节点完成后，在**汇聚节点（aggregator）合并结果**。
 
-![image.png](/langgraph/images/ch2-modes-08.jpg)
-
 **案例：商品评论多维分析（情感分析、关键词提取、垃圾检测）三路并行，最后汇总**
-
-![image.png](/langgraph/images/ch2-modes-09.png)
-
-```python
-# 从 START 出发到三个不同节点的边，三个节点并行执行
-builder.add_edge(START, "analyze_sentiment")
-builder.add_edge(START, "extract_keywords")
-builder.add_edge(START, "check_spam")
-
-# 三条路径都到达 aggregate 后才继续
-builder.add_edge("analyze_sentiment", "aggregate")
-builder.add_edge("extract_keywords", "aggregate")
-builder.add_edge("check_spam", "aggregate")
-
-builder.add_edge("aggregate", END)
-```
-
-
-```python
-"""
-并行化（Parallelization）
-业务：商品评论多维分析——同时进行情感分析、关键词提取、垃圾检测，最后汇总
-"""
-from langgraph.graph import StateGraph, START, END
-from typing_extensions import TypedDict
-
-from init_llm import deepseek_llm
-
-class ReviewAnalysisState(TypedDict):
-    review: str        # 用户评论原文
-    sentiment: str     # 情感分析结果
-    keywords: str      # 关键词提取结果
-    spam_check: str    # 垃圾内容检测结果
-    report: str        # 汇总报告
-
-def analyze_sentiment(state: ReviewAnalysisState) -> dict:
-    """并行任务1：情感分析"""
-    msg = deepseek_llm.invoke(f"分析这条商品评论的情感倾向（正面/负面/中性），一句话说明理由：{state['review']}")
-    return {"sentiment": msg.content}
-
-def extract_keywords(state: ReviewAnalysisState) -> dict:
-    """并行任务2：关键词提取"""
-    msg = deepseek_llm.invoke(f"从这条商品评论中提取3-5个关键词，用逗号分隔：{state['review']}")
-    return {"keywords": msg.content}
-
-def check_spam(state: ReviewAnalysisState) -> dict:
-    """并行任务3：垃圾内容检测"""
-    msg = deepseek_llm.invoke(f"判断这条评论是否为垃圾内容（广告/灌水/恶意攻击），输出判定和理由：{state['review']}")
-    return {"spam_check": msg.content}
-
-def aggregate(state: ReviewAnalysisState) -> dict:
-    """汇聚节点：合并三路分析结果，生成综合报告"""
-    report = (
-        f"【评论分析报告】\n"
-        f"原文: {state['review']}\n"
-        f"情感: {state['sentiment']}\n"
-        f"关键词: {state['keywords']}\n"
-        f"垃圾检测: {state['spam_check']}"
-    )
-    return {"report": report}
-
-builder = StateGraph(ReviewAnalysisState)
-builder.add_node("analyze_sentiment", analyze_sentiment)
-builder.add_node("extract_keywords", extract_keywords)
-builder.add_node("check_spam", check_spam)
-builder.add_node("aggregate", aggregate)
-
-# 从 START 出发到三个不同节点的边，三个节点并行执行
-builder.add_edge(START, "analyze_sentiment")
-builder.add_edge(START, "extract_keywords")
-builder.add_edge(START, "check_spam")
-
-# 三条路径都到达 aggregate 后才继续
-builder.add_edge("analyze_sentiment", "aggregate")
-builder.add_edge("extract_keywords", "aggregate")
-builder.add_edge("check_spam", "aggregate")
-
-builder.add_edge("aggregate", END)
-
-analyzer = builder.compile()
-
-png_data = analyzer.get_graph().draw_mermaid_png()
-
-with open("parallel_graph.png", "wb") as f:
-    f.write(png_data)
-print("图片已保存到 parallel_graph.png")
-
-if __name__ == "__main__":
-    print("并行化模式：商品评论多维分析")
-    print("=" * 60)
-
-    review_text = "耳机音质出乎意料的好，降噪效果一流，就是耳套戴久了有点夹耳朵，总体很满意！"
-    result = analyzer.invoke({"review": review_text})
-
-    print(result["report"])
-```
-
-以上代码运行结果如下：
-
-![image.png](/langgraph/images/ch2-modes-10.jpg)
 
 以上代码注意如下几点：
 
@@ -552,86 +154,7 @@ if __name__ == "__main__":
 
 适用场景：**输入的类型多样化**，**每种类型需要不同的处理逻辑**。例如：客服工单分发（退款/技术/咨询走不同流程）、代码审查（按语言类型分配给不同的审查子流程）。
 
-![image.png](/langgraph/images/ch2-modes-11.jpg)
-
 **案例：客服工单自动分发系统，根据用户不同问题进行分类（退款、技术、一般咨询），然后通过不同的节点进行处理不同类别的问题。**
-
-![image.png](/langgraph/images/ch2-modes-12.png)
-
-```python
-builder.add_conditional_edges("classify", route_by_category, {
-    "handle_refund": "handle_refund",
-    "handle_technical": "handle_technical",
-    "handle_general": "handle_general",
-})
-```
-
-```python
-"""路由（Routing）：客服工单按用户输入类型分发到不同处理流程"""
-from typing_extensions import Literal, TypedDict
-from langchain.messages import HumanMessage, SystemMessage
-from langgraph.graph import StateGraph, START, END
-from pydantic import BaseModel, Field
-from init_llm import deepseek_llm
-
-class RouteResult(BaseModel):
-    category: Literal["refund", "technical", "general"] = Field(description="用户请求的分类")
-
-class TicketState(TypedDict):
-    input: str
-    category: str
-    response: str
-
-router = deepseek_llm.with_structured_output(RouteResult)
-
-def classify(state: TicketState) -> dict:
-    result = router.invoke([
-        SystemMessage(content="将用户请求分类为 refund / technical / general。"),
-        HumanMessage(content=state["input"]),
-    ])
-    return {"category": result.category}
-
-# 三个处理节点（省略重复的 invoke 细节）
-def handle_refund(state: TicketState) -> dict:
-    msg = deepseek_llm.invoke(f"用户说：{state['input']}。以客服身份回复退款问题。")
-    return {"response": msg.content}
-
-def handle_technical(state: TicketState) -> dict:
-    msg = deepseek_llm.invoke(f"用户说：{state['input']}。以技术支持身份提供排查步骤。")
-    return {"response": msg.content}
-
-def handle_general(state: TicketState) -> dict:
-    msg = deepseek_llm.invoke(f"用户说：{state['input']}。以客服身份做一般性回复。")
-    return {"response": msg.content}
-
-# 条件边函数：根据分类结果返回目标节点名
-def route_by_category(state: TicketState) -> Literal["handle_refund", "handle_technical", "handle_general"]:
-    route_map = {"refund": "handle_refund", "technical": "handle_technical", "general": "handle_general"}
-    return route_map.get(state.get("category", "general"), "handle_general")
-
-builder = StateGraph(TicketState)
-builder.add_node("classify", classify)
-builder.add_node("handle_refund", handle_refund)
-builder.add_node("handle_technical", handle_technical)
-builder.add_node("handle_general", handle_general)
-builder.add_edge(START, "classify")
-builder.add_conditional_edges("classify", route_by_category)   # 按返回值路由
-builder.add_edge("handle_refund", END)
-builder.add_edge("handle_technical", END)
-builder.add_edge("handle_general", END)
-router_agent = builder.compile()
-
-# 出图：router_agent.get_graph().draw_mermaid_png() → 写入 png（略）
-
-if __name__ == "__main__":
-    for inp in ["我买的商品被扣了两次款，请帮我退款！", "App在安卓14上闪退怎么解决？", "请问周末营业吗？"]:
-        result = router_agent.invoke({"input": inp})
-        print(result["category"], result["response"])
-```
-
-以上代码运行结果如下：
-
-![image.png](/langgraph/images/ch2-modes-13.jpg)
 
 ### **2.2.4. 工作流模式四：编排者-工作者（Orchestrator-Worker）**
 
@@ -641,83 +164,9 @@ if __name__ == "__main__":
 
 该模式与并行化的区别：**并行化的子任务是预定义**的（图中固定有 N 个节点），而编排器-工作者的子任务是动态生成的（根据输入内容运行时决定创建多少个 Worker）。
 
-![image.png](/langgraph/images/ch2-modes-14.jpg)
-
 LangGraph 的 **Send API** 专为这个模式设计——编排器的条件边函数**返回一个 Send 对象列表**，框架自动为**每个 Send 创建一个 Worker 实例**并行执行，每个 Worker 拿到自己专属的输入。
 
 **案例：产品发布公告生成。该案例中首先由大模型生成指定产品的发布公告组成模块，然后针对每个模块动态派发Worker撰写，最后将多个Worker输出结果进行合并输出。**
-
-![image.png](/langgraph/images/ch2-modes-15.jpg)
-
-```python
-"""编排器-工作者（Orchestrator-Worker）：编排器规划章节，Send 动态派发 Worker 并行撰写"""
-import operator
-from typing import Annotated
-from langchain.messages import HumanMessage, SystemMessage
-from langgraph.graph import StateGraph, START, END
-from langgraph.types import Send
-from typing_extensions import TypedDict
-from pydantic import BaseModel, Field
-from init_llm import deepseek_llm
-
-# 1. 编排器的结构化规划结果
-class Section(BaseModel):
-    name: str = Field(description="章节名称")
-    description: str = Field(description="该章节要覆盖的内容要点")
-
-class Sections(BaseModel):
-    sections: list[Section] = Field(description="公告的章节列表")
-
-planner = deepseek_llm.with_structured_output(Sections)
-
-# 2. 主图状态 / Worker 子状态
-class State(TypedDict):
-    topic: str
-    sections: list[Section]
-    completed_sections: Annotated[list, operator.add]   # 多 Worker 并行写入，operator.add 合并
-    final_report: str
-
-class WorkerState(TypedDict):
-    section: Section      # 每个 Worker 只拿到自己负责的章节
-
-# 3. 节点
-def orchestrator(state: State) -> dict:
-    result = planner.invoke([SystemMessage(content="为产品发布公告规划章节，3个以内。"),
-                             HumanMessage(content=f"公告主题：{state['topic']}")])
-    return {"sections": result.sections}
-
-def write_section(state: WorkerState) -> dict:
-    section = state["section"]
-    result = deepseek_llm.invoke([SystemMessage(content="按章节名称和要点撰写公告章节，Markdown，100字内。"),
-                                  HumanMessage(content=f"章节名称：{section.name}\n要点：{section.description}")])
-    return {"completed_sections": [result.content]}     # 写入共享列表
-
-def synthesizer(state: State) -> dict:
-    return {"final_report": "\n\n---\n\n".join(state["completed_sections"])}
-
-def assign_workers(state: State):
-    """条件边函数：为每个章节动态创建一个 Worker（Send API）"""
-    return [Send("write_section", {"section": s}) for s in state["sections"]]
-
-# 4. 建图
-builder = StateGraph(State)
-builder.add_node("orchestrator", orchestrator)
-builder.add_node("write_section", write_section)
-builder.add_node("synthesizer", synthesizer)
-builder.add_edge(START, "orchestrator")
-builder.add_conditional_edges("orchestrator", assign_workers, ["write_section"])  # 动态并行派发
-builder.add_edge("write_section", "synthesizer")
-builder.add_edge("synthesizer", END)
-workflow = builder.compile()
-
-if __name__ == "__main__":
-    result = workflow.invoke({"topic": "智能降噪耳机 AirSound Pro 2 正式发布"})
-    print(len(result["sections"]), result["final_report"])
-```
-
-以上代码运行结果如下：
-
-![image.png](/langgraph/images/ch2-modes-16.jpg)
 
 以上代码注意如下几点：
 
@@ -732,67 +181,7 @@ if __name__ == "__main__":
 
 适用场景：输出质量有明确标准但**需要迭代**才能满足。例如：文案撰写（生成→打分→修改重来）、代码优化（生成→审查→重构）、翻译质量（翻译→校对→修正）。
 
-
-
 **案例：AI 文案审核系统。首先生成文案，再进行评估，如果超过3次则接受文案**
-
-![image.png](/langgraph/images/ch2-modes-17.jpg)
-
-```python
-"""评估器-优化器（Evaluator-Optimizer）：生成→评估→不达标带反馈重试（上限3次）"""
-from typing_extensions import Literal, TypedDict
-from langgraph.graph import StateGraph, START, END
-from pydantic import BaseModel, Field
-from init_llm import deepseek_llm
-
-class ReviewResult(BaseModel):
-    grade: Literal["pass", "fail"] = Field(description="文案是否达标")
-    feedback: str = Field(description="不达标时的修改建议，达标时为空")
-
-class TextState(TypedDict):
-    product: str
-    draft: str
-    grade: str
-    feedback: str
-    iteration: int
-
-evaluator = deepseek_llm.with_structured_output(ReviewResult)
-
-def generate_text(state: TextState) -> dict:
-    iteration = state.get("iteration", 0) + 1
-    if state.get("feedback"):          # 有反馈 → 针对性改进
-        prompt = (f"为产品[{state['product']}]写30字内营销文案。上一版：{state['draft']}。"
-                  f"评审反馈：{state['feedback']}。请改进。")
-    else:
-        prompt = f"为产品[{state['product']}]写一段30字内的营销文案，简洁有力、突出卖点。"
-    return {"draft": deepseek_llm.invoke(prompt).content, "iteration": iteration}
-
-def review_text(state: TextState) -> dict:
-    result = evaluator.invoke(
-        f"评估营销文案是否达标（30字内、简洁有力、突出卖点）。文案：{state['draft']}")
-    return {"grade": result.grade, "feedback": result.feedback}
-
-def route_review(state: TextState) -> str:
-    if state.get("grade") == "pass" or state.get("iteration", 0) >= 3:
-        return "Accepted"       # 达标或达到上限 → 兜底接受，避免死循环
-    return "Rejected"
-
-builder = StateGraph(TextState)
-builder.add_node("generate_text", generate_text)
-builder.add_node("review_text", review_text)
-builder.add_edge(START, "generate_text")
-builder.add_edge("generate_text", "review_text")
-builder.add_conditional_edges("review_text", route_review, {"Accepted": END, "Rejected": "generate_text"})
-optimizer = builder.compile()
-
-if __name__ == "__main__":
-    result = optimizer.invoke({"product": "智能保温杯"})
-    print(result.get("iteration"), result.get("grade"), result["draft"])
-```
-
-以上代码运行结果如下：
-
-![image.png](/langgraph/images/ch2-modes-18.jpg)
 
 ### 2.2.6. 五种模式对比
 
@@ -805,56 +194,6 @@ if __name__ == "__main__":
 | 评估器-优化器 | 评估不过则回炉重造        | 条件边 + 回环               | `path` 返回上游节点名 / `END`       |
 后三种都需要 add_conditional_edges
 
-
-```python
-# 1. 提示链 — 纯静态串联，可插入 gate 做条件重试
-g.add_edge(START, "draft")
-g.add_edge("draft", "review")   # ① 上一步输出即下一步输入
-g.add_edge("review", "polish")
-g.add_edge("polish", END)
-# gate 变体：g.add_conditional_edges("review", check,
-#              {"pass": "polish", "retry": "draft"})
-
-
-# 2. 并行化 — 同一源节点挂多条边；汇聚节点等所有分支完成
-g.add_edge("split", "section_a")  # ① 同一 start_key → 并行 super-step
-g.add_edge("split", "section_b")
-g.add_edge("split", "section_c")
-g.add_edge("section_a", "merge")  # ② 多源汇入同一节点
-g.add_edge("section_b", "merge")
-g.add_edge("section_c", "merge")
-
-
-# 3. 路由 — 只选一条分支，用 `path_map` 显式映射
-def classify(s): return s["intent"]   # "sales" / "support" / "other"
-
-g.add_conditional_edges(
-    "classifier",                     # ① start_key
-    classify,                         # ② path：返回分支名
-    {"sales": "sales_bot",            # ③ path_map：返回值 → 节点
-     "support": "support_bot",
-     "other": END},
-)
-
-
-# 4. 编排者-工作者 — 必须用 `Send`，任务数量和输入运行时才确定
-def assign(s):
-    return [Send("worker", {"task": t}) for t in s["tasks"]]
-    #      ①node    ②该 worker 的独立输入（不是共享 state）
-
-g.add_conditional_edges("orchestrator", assign)
-g.add_edge("worker", "aggregate")   # reducer 合并各 worker 输出
-
-
-# 5. 评估器-优化器 — 条件边的 `path` 指回上游即形成循环
-def should_refine(s):
-    return "generate" if s["score"] < 0.8 else END
-
-g.add_edge(START, "generate")
-g.add_edge("generate", "evaluate")
-g.add_conditional_edges("evaluate", should_refine)  # ① → "generate" 回环 / END 退出
-```
-
 ## 2.3. **ToolRuntime&ToolNode**
 
 - **ToolRuntime:在工具内访问图状态**
@@ -863,106 +202,9 @@ g.add_conditional_edges("evaluate", should_refine)  # ① → "generate" 回环 
 
 - **ToolNode:LangGraph中预置节点**
 
-在“1.4.3 LangGraph 构建Agent案例”小节中，我们手写了一个tool\_node函数来遍历tool\_calls并逐一执行工具。LangGraph 提供了 ToolNode 预置节点来做同样的事，而且功能更强：
-
-```text
-1.自动并行执行多个工具调用
-2.内置错误处理和状态注入
-3.支持运行时上下文（ToolRuntime）
-```
-
 使用方式如下：
 
-```python
-from langgraph.prebuilt import ToolNode
-
-# 一句代码替代手写的 tool_node 函数
-builder.add_node("tools", ToolNode([tool1, tool2, tool3]))
-```
-
 **案例一：改写“1.4.3 LangGraph 构建Agent案例”**
-
-计算器案例可以改写为如下：
-
-```python
-"""
-Graph API 计算器 Agent
-演示使用 StateGraph 构建一个带工具调用的 Agent ，LLM 决定是否调用工具，工具执行后 LLM 再次推理，循环直到给出最终答案。
-"""
-
-from typing import Annotated, Literal
-import operator
-from langchain.tools import tool
-from langchain.messages import HumanMessage, SystemMessage, AnyMessage
-from langgraph.graph import StateGraph, START, END
-from langgraph.prebuilt import ToolNode
-from typing_extensions import TypedDict
-
-from init_llm import deepseek_llm
-
-# 1. 定义工具
-@tool
-def add(a: int, b: int) -> int:
-    """两个整数相加。参数 a: 第一个整数，b: 第二个整数"""
-    return a + b
-
-@tool
-def multiply(a: int, b: int) -> int:
-    """两个整数相乘。参数 a: 第一个整数，b: 第二个整数"""
-    return a * b
-
-@tool
-def divide(a: int, b: int) -> float:
-    """两个整数相除。参数 a: 被除数，b: 除数"""
-    return a / b
-
-# 工具列表和工具名索引
-tools = [add, multiply, divide]
-# 工具名索引，用于根据工具名快速查找工具
-tools_by_name = {t.name: t for t in tools}
-model_with_tools = deepseek_llm.bind_tools(tools)
-
-# 2. 定义状态
-class CalculatorState(TypedDict):
-    """计算器 Agent 的状态，消息列表使用 operator.add 做追加合并"""
-    messages: Annotated[list[AnyMessage], operator.add]
-
-# 3. 定义节点
-def llm_call(state: CalculatorState) -> dict:
-    """LLM 节点：调用模型，决定是调用工具还是直接回答"""
-    response = model_with_tools.invoke(
-        [SystemMessage(content="你是一个数学计算助手。请使用工具完成计算并给出最终答案。")]
-        + state["messages"]
-    )
-    return {"messages": [response]}
-
-# 4. 路由逻辑（条件边）
-def should_continue(state: CalculatorState) -> Literal["tool_node", END]:
-    """检查最后一条消息，如果有 tool_calls 则进入工具节点，否则结束"""
-    last_message = state["messages"][-1]
-    # 检查是否有 tool_calls 且 tool_calls 不为空
-    if hasattr(last_message, "tool_calls") and last_message.tool_calls:
-        return "tool_node"
-    return END
-
-# 5. 构建和编译图
-builder = StateGraph(CalculatorState)
-builder.add_node("llm_call", llm_call)
-builder.add_node("tool_node", ToolNode(tools))
-
-builder.add_edge(START, "llm_call")
-builder.add_conditional_edges("llm_call", should_continue, ["tool_node", END])
-builder.add_edge("tool_node", "llm_call")
-
-agent = builder.compile()
-
-# 6. 运行
-if __name__ == "__main__":
-    result = agent.invoke({"messages": [HumanMessage(content="请帮我算一下：(3 + 5) * 2 的结果是多少")]})
-
-    for msg in result["messages"]:
-        msg.pretty_print()
-```
 
 以上代码注意如下几点：
 
@@ -972,57 +214,6 @@ if __name__ == "__main__":
 **案例二：LangGraph工具中使用ToolRuntime来获取状态数据。**
 
 该案例中会进行订单、库存的查询，使用ToolRuntime访问图状态。
-
-```python
-"""ToolRuntime & ToolNode：电商客服，工具通过 ToolRuntime 读取图状态"""
-from typing import Literal
-from langchain.tools import ToolRuntime, tool
-from langchain.messages import HumanMessage, SystemMessage
-from langgraph.graph import StateGraph, MessagesState, START, END
-from langgraph.prebuilt import ToolNode
-from init_llm import deepseek_llm
-
-class CustomerState(MessagesState):   # 在标准消息状态上增加 user_id
-    user_id: str
-
-@tool
-def check_order(runtime: ToolRuntime, order_id: str) -> str:
-    """查询订单状态"""
-    user_id = runtime.state.get("user_id", "unknown")   # 通过 ToolRuntime 读图状态
-    mock_orders = {"ORD-001": "已发货，预计明天到达", "ORD-002": "正在处理中"}
-    return f"用户{user_id}的订单{order_id}：{mock_orders.get(order_id, '未找到该订单')}"
-
-@tool
-def check_inventory(product_name: str) -> str:
-    """查询商品库存"""
-    inventory = {"蓝牙耳机": "库存充足（>100件）", "机械键盘": "库存紧张（仅剩5件）"}
-    return inventory.get(product_name, f"未找到商品[{product_name}]")
-
-tools = [check_order, check_inventory]
-model_with_tools = deepseek_llm.bind_tools(tools)
-
-def llm_node(state: CustomerState) -> dict:
-    response = model_with_tools.invoke(
-        [SystemMessage(content="你是电商客服助手，用工具查询信息后回答。")] + state["messages"])
-    return {"messages": [response]}
-
-def should_continue(state: CustomerState) -> Literal["tools", END]:
-    last_msg = state["messages"][-1]
-    return "tools" if getattr(last_msg, "tool_calls", None) else END
-
-builder = StateGraph(CustomerState)
-builder.add_node("llm", llm_node)
-builder.add_node("tools", ToolNode(tools))   # 预置工具节点，自动执行 tool_calls
-builder.add_edge(START, "llm")
-builder.add_conditional_edges("llm", should_continue, ["tools", END])
-builder.add_edge("tools", "llm")
-agent = builder.compile()
-
-if __name__ == "__main__":
-    result = agent.invoke({"messages": [HumanMessage(content="帮我查一下订单 ORD-001 的状态")],
-                           "user_id": "user_123"})
-    print(result["messages"][-1].content)
-```
 
 以上代码注意如下几点：
 
@@ -1048,68 +239,29 @@ LangGraph 提供了 本地开发服务器（langgraph dev）和配套的 Studio 
 
 本地LangGraph服务器需要一个 LangSmith API Key（免费注册）,可以访问 <https://smith.langchain.com/settings> 创建 API Key，稍后写入项目的 .env 文件。
 
-![image.png](/langgraph/images/ch2-modes-19.jpg)
-
-![image.png](/langgraph/images/ch2-modes-20.jpg)
-
 创建好API Key后记得复制，稍后创建LangGraph项目需要使用。
 
 **2) 配置系统环境变量**
 
 在Window中配置系统环境变量“PYTHONUTF8”,设置值为1。运行LangGraph时“langgraph-api”包某些文件需要使用UTF-8编码，否则运行中出现错误。
 
-![image.png](/langgraph/images/ch2-modes-21.jpg)
-
 **3) 安装LangGraph CLI依赖**
 
-```bash
-#切换到对应的python环境中再安装依赖
-conda activate langgraph_course
-
-#安装依赖
-pip install -U "langgraph-cli[inmem]"
-```
-
 注意：LangGraph需要python>=3.11,[inmem] 表示附带内存存储模式的依赖，适合开发和测试。这里我们使用的python环境是Conda管理的“langgraph\_course”
-
-![image.png](/langgraph/images/ch2-modes-22.jpg)
 
 **4) 创建LangGraph应用**
 
 使用LangGraph模版快速创建LangGraph项目：
 
-```bash
-#首先切换到对应的python环境中，再使用模版创建项目
-conda activate langgraph_course
-
-langgraph new path/to/your/app --template new-langgraph-project-python
-```
-
 以上命令会生成一个包含 langgraph.json、依赖配置和示例图的项目结构。“path/to/your/app”是创建项目的路径；“--template”是指定使用LangGraph的模板。
 
 这里我们将项目创建到“D:\PyCharmSpace\LangGraphApp”(路径根据自己项目存放情况决定)：
-
-```bash
-langgraph new D:\PyCharmSpace\LangGraphApp --template new-langgraph-project-python
-```
-
-![image.png](/langgraph/images/ch2-modes-23.jpg)
 
 注意：如果速度很慢，可以尝试开启VPN切换不同节点基于模版进行创建。
 
 **5) 配置并启动本地服务器**
 
-使用PyCharm打开创建好的项目，然后配置Python解析器:
-
-![image.png](/langgraph/images/ch2-modes-24.jpg)
-
 然后切换到对应python环境中并进入到该项目目录中，执行如下命令安装LangGraph依赖：
-
-```bash
-pip install -e .
-```
-
-![image.png](/langgraph/images/ch2-modes-25.jpg)
 
 注意：这里也可以通过CMD窗口进入到项目目录且切换到对应python环境中执行“pip install -e .”命令进行依赖安装。
 
@@ -1117,87 +269,19 @@ pip install -e .
 
 关于pyproject.toml文件内容的解释如下：
 
-```python
-# langgraph 项目模板的 pyproject.toml 关键部分
-[project]
-name = "agent"
-version = "0.0.1"
-requires-python = ">=3.10"
-dependencies = ["langgraph>=1.0.0", "python-dotenv>=1.0.1"]
-
-[project.optional-dependencies]
-dev = ["mypy>=1.11.1", "ruff>=0.6.1"]
-
-[build-system]
-requires = ["setuptools>=73.0.0", "wheel"]
-build-backend = "setuptools.build_meta"
-
-[tool.setuptools]
-packages = ["langgraph.templates.agent", "agent"]      # 同一物理目录两个包名
-[tool.setuptools.package-dir]
-"langgraph.templates.agent" = "src/agent"
-"agent" = "src/agent"
-[tool.setuptools.package-data]
-"*" = ["py.typed"]
-
-[tool.ruff]
-lint.select = ["E", "F", "I", "D", "D401", "T201", "UP"]   # 含禁用 print()
-lint.ignore = ["UP006", "UP007", "UP035", "D417", "E501"]
-[tool.ruff.lint.per-file-ignores]
-"tests/*" = ["D", "UP"]
-[tool.ruff.lint.pydocstyle]
-convention = "google"
-
-[dependency-groups]        # PEP 735 开发依赖组
-dev = ["anyio>=4.7.0", "langgraph-cli[inmem]>=0.4.14", "mypy>=1.13.0", "pytest>=9.0.3", "ruff>=0.8.2"]
-```
-
 **6) 配置.env环境变量**
 
 在项目根目录中有一个“.env.example”文件，复制该文件为“.env”文件并填入LANGSMITH\_API\_KEY。
 
-```bash
-LANGSMITH_API_KEY=lsv2_pt_......
-```
-
 为了后续方便使用大模型，把大模型相关的APIKEY 也配置到该文件中（以DeepSeek为例）：
-
-```bash
-DEEPSEEK_API_KEY=sk-... ...
-DEEPSEEK_BASE_URL=https://api.deepseek.com
-```
 
 **7) 启动服务器**
 
-打开终端，输入如下命令启动LangGraph服务器：
-
-```bash
-langgraph dev
-```
-
-![image.png](/langgraph/images/ch2-modes-26.jpg)
-
 启动LangGraph服务器之后，可以看到自动打开“Studio UI”,在浏览器中可以看到对应的页面（如果报错多等待一会进行刷新即可）：
-
-![image.png](/langgraph/images/ch2-modes-27.jpg)
 
 **最后特别注意：langgraph dev 启动的是内存模式服务器，仅适合开发和测试；生产环境需要持久化存储后端，部署到服务器的图编译时不要自带 checkpointer，平台会自动注入持久化后端。**
 
 ### **2.4.2. LangGraph配置解释及案例**
-
-在LangGraph项目中，重点是“langgraph.json”配置文件，该配置文件默认如下：
-
-```json
-{
-  "$schema": "https://langgra.ph/schema.json",
-  "dependencies": ["."],
-  "graphs": {
-    "agent": "./src/agent/graph.py:graph"
-  },
-  "env": ".env",
-  "image_distro": "wolfi"
-}
-```
 
 相关配置项的解释如下：
 
@@ -1213,120 +297,17 @@ langgraph dev
 
 **1) 首先将“env_utils.py”和“init_llm.py”两个文件复制到新建的LangGraph项目中**
 
-![image.png](/langgraph/images/ch2-modes-28.jpg)
-
 **2) 然后将如下计算器Agent代码复制到项目的“****graph.py****”文件中**
-
-```python
-from typing import Annotated, Literal
-import operator
-from langchain.tools import tool
-from langchain.messages import HumanMessage, SystemMessage, AnyMessage
-from langgraph.graph import StateGraph, START, END
-from langgraph.prebuilt import ToolNode
-from typing_extensions import TypedDict
-
-from init_llm import deepseek_llm
-
-# 1. 定义工具
-@tool
-def add(a: int, b: int) -> int:
-    """两个整数相加。参数 a: 第一个整数，b: 第二个整数"""
-    return a + b
-
-@tool
-def multiply(a: int, b: int) -> int:
-    """两个整数相乘。参数 a: 第一个整数，b: 第二个整数"""
-    return a * b
-
-@tool
-def divide(a: int, b: int) -> float:
-    """两个整数相除。参数 a: 被除数，b: 除数"""
-    return a / b
-
-# 工具列表和工具名索引
-tools = [add, multiply, divide]
-# 工具名索引，用于根据工具名快速查找工具
-tools_by_name = {t.name: t for t in tools}
-model_with_tools = deepseek_llm.bind_tools(tools)
-
-# 2. 定义状态
-class CalculatorState(TypedDict):
-    """计算器 Agent 的状态，消息列表使用 operator.add 做追加合并"""
-    messages: Annotated[list[AnyMessage], operator.add]
-
-# 3. 定义节点
-def llm_call(state: CalculatorState) -> dict:
-    """LLM 节点：调用模型，决定是调用工具还是直接回答"""
-    response = model_with_tools.invoke(
-        [SystemMessage(content="你是一个数学计算助手。请使用工具完成计算并给出最终答案。")]
-        + state["messages"]
-    )
-    return {"messages": [response]}
-
-# 4. 路由逻辑（条件边）
-def should_continue(state: CalculatorState) -> Literal["tool_node", END]:
-    """检查最后一条消息，如果有 tool_calls 则进入工具节点，否则结束"""
-    last_message = state["messages"][-1]
-    # 检查是否有 tool_calls 且 tool_calls 不为空
-    if hasattr(last_message, "tool_calls") and last_message.tool_calls:
-        return "tool_node"
-    return END
-
-# 5. 构建和编译图
-builder = StateGraph(CalculatorState)
-builder.add_node("llm_call", llm_call)
-builder.add_node("tool_node", ToolNode(tools))
-
-builder.add_edge(START, "llm_call")
-builder.add_conditional_edges("llm_call", should_continue, ["tool_node", END])
-builder.add_edge("tool_node", "llm_call")
-
-graph = builder.compile()
-```
 
 关于“graph.py”代码需要注意文件末尾必须导出一个名为 graph 的编译后的图对象，因为“langgraph.json”中写的就是“"agent":"./src/agent/graph.py:graph"”，关于这个内容解释如下：
 
-```text
-"./src/agent/graph.py:graph"
-  │                │
-  │                └── 该文件中导出的变量名
-  └── Python 文件路径（相对于项目根目录）
-```
-
 langgraph dev 启动后，你可以用 "agent" 这个别名调用它，例如将LangGraph部署到服务器之后 ，客户端通过client.runs.stream(None, "agent", ...)使用LangGraph，这里的“agent”用的都是这个 key。一个项目可以暴露出多个 Agent，每个有独立的别名。
 
-```text
-"graphs": {
-  "agent": "./src/agent/graph.py:graph",
-  "reviewer": "./src/reviewer/graph.py:review_graph"
-}
-```
-
 **3) 启动LangGraph dev**
-
-打开终端，输入“langgraph dev”启动LangGraph服务器，启动后会自动打开浏览器，如果没有跳转到浏览器可以手动访问（Stduio UI）:
-
-![image.png](/langgraph/images/ch2-modes-29.jpg)
-
-在Stdio UI中进行对话：
-
-![image.png](/langgraph/images/ch2-modes-30.jpg)
 
 ### **2.4.3. 基于现有项目构建LangGraph项目**
 
 对于一个普通的大模型Python项目，我们想要改造成LangGraph项目，首先我们需要了解下项目必要的目录结构，要让 langgraph dev 识别你的项目，需要满足一个核心约定：项目根目录下有一个 langgraph.json 配置文件，指向你编译好的 graph，必要项目目录结构如下：
-
-```text
-my_agent_app/
-├── langgraph.json          # CLI 配置文件（必须）
-├── pyproject.toml          # Python 包声明（必须）
-├── .env                  # 环境变量（API Key 等）
-└── src/                  # 自己定义的python包
-└── agent/
-    └── __init__.py        # __init__.py标识为Python包
-    └── graph.py       # 图定义文件（导出编译后的 graph）
-```
 
 可以按照如下步骤进行操作将现有一个普通的Python 大模型项目改造为可以通过“langgraph dev”运行的LangGraph项目。
 
@@ -1340,88 +321,9 @@ my_agent_app/
 
 05\_langgraph\_dev_demo.py如下：
 
-```python
-from typing import Annotated, Literal
-import operator
-from langchain.tools import tool
-from langchain.messages import HumanMessage, SystemMessage, AnyMessage
-from langgraph.graph import StateGraph, START, END
-from langgraph.prebuilt import ToolNode
-from typing_extensions import TypedDict
-
-from init_llm import deepseek_llm
-
-# 1. 定义工具
-@tool
-def add(a: int, b: int) -> int:
-    """两个整数相加。参数 a: 第一个整数，b: 第二个整数"""
-    return a + b
-
-@tool
-def multiply(a: int, b: int) -> int:
-    """两个整数相乘。参数 a: 第一个整数，b: 第二个整数"""
-    return a * b
-
-@tool
-def divide(a: int, b: int) -> float:
-    """两个整数相除。参数 a: 被除数，b: 除数"""
-    return a / b
-
-# 工具列表和工具名索引
-tools = [add, multiply, divide]
-# 工具名索引，用于根据工具名快速查找工具
-tools_by_name = {t.name: t for t in tools}
-model_with_tools = deepseek_llm.bind_tools(tools)
-
-# 2. 定义状态
-class CalculatorState(TypedDict):
-    """计算器 Agent 的状态，消息列表使用 operator.add 做追加合并"""
-    messages: Annotated[list[AnyMessage], operator.add]
-
-# 3. 定义节点
-def llm_call(state: CalculatorState) -> dict:
-    """LLM 节点：调用模型，决定是调用工具还是直接回答"""
-    response = model_with_tools.invoke(
-        [SystemMessage(content="你是一个数学计算助手。请使用工具完成计算并给出最终答案。")]
-        + state["messages"]
-    )
-    return {"messages": [response]}
-
-# 4. 路由逻辑（条件边）
-def should_continue(state: CalculatorState) -> Literal["tool_node", END]:
-    """检查最后一条消息，如果有 tool_calls 则进入工具节点，否则结束"""
-    last_message = state["messages"][-1]
-    # 检查是否有 tool_calls 且 tool_calls 不为空
-    if hasattr(last_message, "tool_calls") and last_message.tool_calls:
-        return "tool_node"
-    return END
-
-# 5. 构建和编译图
-builder = StateGraph(CalculatorState)
-builder.add_node("llm_call", llm_call)
-builder.add_node("tool_node", ToolNode(tools))
-
-builder.add_edge(START, "llm_call")
-builder.add_conditional_edges("llm_call", should_continue, ["tool_node", END])
-builder.add_edge("tool_node", "llm_call")
-
-graph = builder.compile()
-```
-
 **3) 准备langgraph.json**
 
 然后再在项目跟目录中创建langgraph.json文件，配置如下：
-
-```json
-{
-  "dependencies": ["."],
-  "graphs": {
-    "agent": "./02_langgraph_use/05_langgraph_dev_demo.py:graph"
-  },
-  "env": ".env",
-  "image_distro": "wolfi"
-}
-```
 
 以上“graphs.agent”配置要根据自己实际代码位置来配置。“05\_langgraph\_dev_demo.py”代码中导出变量必须叫 graph，如果你写成 my\_agent = builder.compile() 然后 "agent": "./02\_langgraph\_use/05\_langgraph\_dev_demo.py:my\_agent" 也可以，langgraph.json 里冒号后面的名字和变量名对应就行。
 
@@ -1429,35 +331,7 @@ graph = builder.compile()
 
 在“.env”中加入“LANGSMITH\_API\_KEY”，.env内容：
 
-```text
-... ...
-#追加如下内容
-LANGSMITH_API_KEY=lsv2_pt_... ...
-.... ...
-```
-
 **5) 创建pyproject.toml文件**
-
-```python
-[project] # 项目元信息
-name = "my-agent-app"   # 包名，pip install 后注册的名字
-version = "0.1.0"       # 版本
-requires-python = ">=3.10"  # Python 版本下限
-dependencies = [            # 运行时依赖——pip install -e . 时自动安装
-    "langgraph>=1.2",
-    "langchain>=1.2",
-]
-
-[build-system]  # 声明构建工具
-requires = ["setuptools>=73.0.0"]   # 打包依赖：需要哪个版本的 setuptools 来构建这个包
-build-backend = "setuptools.build_meta" # 指定 setuptools 的现代 API 作为构建入口
-
-[tool.setuptools]   # setuptools 配置
-packages = ["all_package"]    # 声明这个项目包含的包名列表，这里只有一个叫 "all_package" 的包
-
-[tool.setuptools.package-dir]
-"all_package" = "." # 将包名 "all_package" 映射到当前目录（项目根目录）
-```
 
 以上“[tool.setuptools]”中的packages这里指定了“all\_package”,该名称为自定义，但是一定要在“[tool.setuptools.package-dir]”中指定映射到磁盘对应的包路径，“.”表示当前项目根目录下的包都会被识别。
 
@@ -1477,63 +351,15 @@ packages = ["all_package"]    # 声明这个项目包含的包名列表，这里
 
 然后切换到对应python环境中并进入到该项目目录中，执行如下命令安装LangGraph依赖：
 
-```bash
-pip install -e .
-```
-
 **7) 启动Langgraph dev**
 
 在终端执行“langgraph dev”启动Langgraph本地服务。
 
-![image.png](/langgraph/images/ch2-modes-31.jpg)
-
 对话测试：
-
-![image.png](/langgraph/images/ch2-modes-32.jpg)
 
 **8) 配置第二个Agent（LangChain Agent）**
 
-我们也可以在LangGraph本地服务器中部署之前编写的Agent项目，在“02\_langgraph\_use”包中增加“06\_agent_demo.py”文件，内容如下：
-
-```python
-from langchain.agents import create_agent
-from langchain.tools import tool
-
-from init_llm import deepseek_llm
-
-@tool
-def get_weather(city: str) -> str:
-    """获取指定城市的天气信息。"""
-    return f"{city}的天气为晴朗，25°C。"
-
-agent = create_agent(
-    model=deepseek_llm,
-    tools=[get_weather],
-    system_prompt="你是能查询任何问题的助手"
-)
-```
-
-然后修改langgraph.json文件，增加“weather\_agent”部分：
-
-```json
-{
-  "dependencies": ["."],
-  "graphs": {
-    "agent": "./02_langgraph_use/05_langgraph_dev_demo.py:graph",
-    "weather_agent": "./02_langgraph_use/06_agent_demo.py:agent"
-  },
-  "env": ".env",
-  "image_distro": "wolfi"
-}
-```
-
-然后重启LangGraph服务器，可以在WebUI中看到对应的Agent:
-
-![image.png](/langgraph/images/ch2-modes-33.jpg)
-
 勾选“weather\_agent”可以进行如下对话：
-
-![image.png](/langgraph/images/ch2-modes-34.jpg)
 
 特别注意：LangChain Agent中不必指定checkpoint，因为 langgraph dev 会自动注入持久化后端。
 
@@ -1541,48 +367,8 @@ agent = create_agent(
 
 Agent 服务启动后，可以通过 LangGraph Python SDK 远程调用。SDK 是独立的包，需要单独安装：
 
-```bash
-pip install langgraph-sdk==0.4.2
-```
-
 - **同步调用示例：**
 
-```python
-from langgraph_sdk import get_sync_client
-
-client = get_sync_client(url="http://127.0.0.1:2024")
-
-for chunk in client.runs.stream(
-    None,       # thread_id=None → 无状态运行，每次调用独立
-    "agent",    # 对应 langgraph.json 中的 graph 名称
-    input={
-        "messages": [{"role": "user", "content": "请帮我算一下：(3+5)*2 是多少？"}]
-    },
-):
-    # chunk 是每个步骤的事件，包含 event 类型和 data 数据
-    print(f"事件: {chunk.event}")
-    print(f"数据: {chunk.data}")
-```
-
 - **异步调用示例：**
-
-```python
-from langgraph_sdk import get_client
-import asyncio
-
-async def main():
-    client = get_client(url="http://127.0.0.1:2024")
-
-    async for chunk in client.runs.stream(
-        None, "agent",
-        input={
-            "messages": [{"role": "user", "content": "100除以4再乘以3等于多少?"}]
-        },
-    ):
-        print(f"事件: {chunk.event}")
-        print(chunk.data)
-
-asyncio.run(main())
-```
 
 无论同步还是异步调用，thread\_id 的作用是如果传入 thread\_id（如 client.runs.stream("thread-001", "agent", ...)），服务端会持久化该线程的对话历史，后续调用可以延续之前的上下文；None 表示单次无状态调用。

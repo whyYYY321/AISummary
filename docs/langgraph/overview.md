@@ -5,7 +5,6 @@ tags: [LangGraph, 学习地图, 索引]
 
 # LangGraph 学习脉络梳理
 
-> 配套：00-LangGraph课程笔记索引　代码：`D:\Projects\AIProjects\LangGraphStudy`
 > 用途：先看全局再进细节。读单章前先确认「它解决什么问题、依赖哪章、被哪章用」。
 
 ## 0. 一句话主线

@@ -22,47 +22,11 @@ Checkpointer 是 LangGraph 的**线程级状态持久化机制**，它在图的�
 
 调用图时，通过 config 传入 thread\_id,这是使用 Checkpointer 的唯一入口:
 
-```python
-... ...
-# thread_id 是使用 Checkpointer 的唯一入口
-config = {"configurable": {"thread_id": "user-session-001"}}
-
-# 同一个 thread_id：后续调用能读到之前的对话历史
-graph.invoke({"messages": [{"role": "user", "content": "你好"}]}, config)
-
-# 不同的 thread_id：完全隔离
-config2 = {"configurable": {"thread_id": "user-session-002"}}
-graph.invoke({"messages": [{"role": "user", "content": "你好"}]}, config2)
-```
-
 注意：**thread\_id 是 Checkpointer 存储和检索 checkpoint 的主键**，没有它，Checkpointer 无法保存状态，也无法在中断后恢复执行。
 
 ### **3.2.2. checkpoint(检查点)**
 
 Checkpoint 是图在执行过程中自动保存的状态快照。每执行完一步，LangGraph 就拍一张"照片"存下来，记录此刻**所有状态字段的值**、下一步要**执行节点**。我们不需要手动创建 checkpoint，只要编译图时传入了 Checkpointer，整个过程是**全自动**的。
-
-```python
-... ...
-# 编译时传入 Checkpointer，checkpoint 自动保存
-graph = builder.compile(checkpointer=InMemorySaver())
-
-# 执行后，自动产生了checkpoint
-graph.invoke({"foo": "", "bar": []}, {"configurable": {"thread_id": "1"}})
-```
-
-我们可以通过 **graph.get\_state(config)** 拿到最新的 checkpoint，返回值是一个 StateSnapshot 对象：
-
-```python
-# 查看最新 checkpoint ：返回 StateSnapshot 对象
-snapshot = graph.get_state({"configurable": {"thread_id": "1"}})
-
-# StateSnapshot 里的关键信息
-print(snapshot.values) # {'foo': 'b', 'bar': ['a', 'b']}， 当前状态值
-print(snapshot.next) # ()  下一步要执行哪个节点，空元组表示图已结束
-print(snapshot.metadata) # {'source': 'loop', 'step': 2, 'writes': {...}}
-print(snapshot.config) # 包含 thread_id + checkpoint_id
-print(snapshot.parent_config) # 上一个 checkpoint 的 config，形成链表
-```
 
 StateSnapshot 关键字段如下：
 
@@ -78,74 +42,6 @@ StateSnapshot 关键字段如下：
 
 Checkpointer 案例:编译带 Checkpointer 的图、指定 thread\_id、查看最新的checkpoint
 
-```python
-import operator
-from typing import Annotated
-from typing_extensions import TypedDict
-
-from langgraph.graph import StateGraph, START, END
-from langgraph.checkpoint.memory import InMemorySaver
-
-# 1. 定义状态：foo 是标量（覆盖），bar 是列表（追加）
-class State(TypedDict):
-    foo: str
-    bar: Annotated[list[str], operator.add]
-
-# 2. 定义节点
-def node_a(state: State):
-    """节点 A：写入 foo='a'，向 bar 追加 'a'"""
-    return {"foo": "a", "bar": ["a"]}
-
-def node_b(state: State):
-    """节点 B：写入 foo='b'，向 bar 追加 'b'"""
-    return {"foo": "b", "bar": ["b"]}
-
-# 3. 构建图
-builder = StateGraph(State)
-builder.add_node("node_a", node_a)
-builder.add_node("node_b", node_b)
-
-builder.add_edge(START, "node_a")
-builder.add_edge("node_a", "node_b")
-builder.add_edge("node_b", END)
-
-# 4. 编译图 ，传入 Checkpointer
-checkpointer = InMemorySaver()
-graph = builder.compile(checkpointer=checkpointer)
-
-# 5. 第一次调用:指定 thread_id
-config = {"configurable": {"thread_id": "thread_001"}}
-
-result = graph.invoke({"foo": "", "bar": []}, config)
-print(f"最终 foo={result['foo']}, bar={result['bar']}")
-
-print("=" * 60)
-
-snapshot = graph.get_state(config)
-
-print("type(snapshot):", type(snapshot))
-print(snapshot)
-```
-
-以上代码运行后输出如下：
-
-![image.png](/langgraph/images/ch3-checkpointer-01.jpg)
-
-StateSnapshot对象内容如下：
-
-```python
-StateSnapshot(
-    values={'foo': 'b', 'bar': ['a', 'b']},
-    next=(),
-    config={'configurable': {'thread_id': 'thread_001', 'checkpoint_ns': '', 'checkpoint_id': '...'}},
-    metadata={'source': 'loop', 'step': 2, 'parents': {}},
-    created_at='xxxx-xx-xxTxx:xx:10.551423+00:00',
-    parent_config={'configurable': {'thread_id': 'thread_001', 'checkpoint_ns': '', 'checkpoint_id': '...'}},
-    tasks=(),
-    interrupts=()
-)
-```
-
 以上代码需要注意如下几点：
 
 1. InMemorySaver 是最简单的 Checkpointer 实现，将 checkpoint 存储在内存中，重启进程后这些 checkpoint 全部丢失。
@@ -155,77 +51,6 @@ StateSnapshot(
 
 Super-step 是**图执行的"一拍"**，在这一拍内，**所有被调度的节点执行完毕（可能并行），然后 LangGraph 创建一个 checkpoint**，下一拍开始前，checkpoint 已经在存储中落盘。
 
-以序列图 START → A → B → END 为例，执行一次 invoke 产生 4 个 checkpoint。基于以上案例通过“graph.get\_history(config)”来获取所有checkpoint历史并输出，可以看到每个Super-step执行后的checkpoint状态：
-
-```python
-import operator
-from typing import Annotated
-from typing_extensions import TypedDict
-
-from langgraph.graph import StateGraph, START, END
-from langgraph.checkpoint.memory import InMemorySaver
-
-# 1. 定义状态：foo 是标量（覆盖），bar 是列表（追加）
-class State(TypedDict):
-    foo: str
-    bar: Annotated[list[str], operator.add]
-
-# 2. 定义节点
-def node_a(state: State):
-    """节点 A：写入 foo='a'，向 bar 追加 'a'"""
-    return {"foo": "a", "bar": ["a"]}
-
-def node_b(state: State):
-    """节点 B：写入 foo='b'，向 bar 追加 'b'"""
-    return {"foo": "b", "bar": ["b"]}
-
-# 3. 构建图
-builder = StateGraph(State)
-builder.add_node("node_a", node_a)
-builder.add_node("node_b", node_b)
-
-builder.add_edge(START, "node_a")
-builder.add_edge("node_a", "node_b")
-builder.add_edge("node_b", END)
-
-# 4. 编译图 ，传入 Checkpointer
-checkpointer = InMemorySaver()
-graph = builder.compile(checkpointer=checkpointer)
-
-# 5. 第一次调用:指定 thread_id
-config = {"configurable": {"thread_id": "thread_001"}}
-
-result = graph.invoke({"foo": "", "bar": []}, config)
-print(f"最终 foo={result['foo']}, bar={result['bar']}")
-
-print("=" * 60)
-
-snapshot = graph.get_state(config)
-
-print("type(snapshot):", type(snapshot))
-print(snapshot)
-
-print("=" * 60)
-
-# 遍历所有 checkpoint 历史
-for snapshot in graph.get_state_history(config):
-    print(f"step={snapshot.metadata['step']}, next={snapshot.next}, values={snapshot.values}")
-
-    # parent_config 为 None 说明这是最早的 checkpoint
-    if snapshot.parent_config is None:
-        print(f"这是最早的 checkpoint（根节点）")
-```
-
-以上代码运行后，输出的所有checkpoint历史内容如下：
-
-```text
-step=2, next=(), values={'foo': 'b', 'bar': ['a', 'b']}
-step=1, next=('node_b',), values={'foo': 'a', 'bar': ['a']}
-step=0, next=('node_a',), values={'foo': '', 'bar': []}
-step=-1, next=('__start__',), values={'bar': []}
-这是最早的 checkpoint（根节点）
-```
-
 以上代码还需注意如下几点：
 
 1. get\_state\_history 返回顺序：最新 checkpoint 在最前面（**倒序**）。
@@ -233,64 +58,6 @@ step=-1, next=('__start__',), values={'bar': []}
 3. 如果 A 和 B 是**并行**的（都从 START 出发），它俩就在同一拍里执行，都跑完这一拍才结束。如果其中 B 崩了而 A 成功了，A 的输出已经落盘（pending writes），恢复后只需重跑 B。
 
 基于以上案例，**同一个thread\_id第二次调用时，图会从上次的状态继续追加**，而不是从空白状态开始。如下代码中直接使用相同的thread\_id继续进行invoke调用：
-
-```python
-"""
-案例:验证checkpint“记忆”功能
-"""
-import operator
-from typing import Annotated
-from typing_extensions import TypedDict
-
-from langgraph.graph import StateGraph, START, END
-from langgraph.checkpoint.memory import InMemorySaver
-
-# 1. 定义状态：foo 是标量（覆盖），bar 是列表（追加）
-class State(TypedDict):
-    foo: str
-    bar: Annotated[list[str], operator.add]
-
-# 2. 定义节点
-def node_a(state: State):
-    """节点 A：写入 foo='a'，向 bar 追加 'a'"""
-    return {"foo": "a", "bar": ["a"]}
-
-def node_b(state: State):
-    """节点 B：写入 foo='b'，向 bar 追加 'b'"""
-    return {"foo": "b", "bar": ["b"]}
-
-# 3. 构建图
-builder = StateGraph(State)
-builder.add_node("node_a", node_a)
-builder.add_node("node_b", node_b)
-
-builder.add_edge(START, "node_a")
-builder.add_edge("node_a", "node_b")
-builder.add_edge("node_b", END)
-
-# 4. 编译图 ，传入 Checkpointer
-checkpointer = InMemorySaver()
-graph = builder.compile(checkpointer=checkpointer)
-
-# 5. 第一次调用:指定 thread_id
-config = {"configurable": {"thread_id": "thread_001"}}
-
-result = graph.invoke({"foo": "", "bar": []}, config)
-print(f"[第一次] foo={result['foo']}, bar={result['bar']}")
-
-print("=" * 60)
-
-# 第二次调用：同一个 thread_id，但初始状态仍传 foo="", bar=[]
-# 注意：invoke 传的是"本次输入"，bar 有 add 归并器所以会追加
-result2 = graph.invoke({"foo": "", "bar": []}, config)
-print(f"[第二次] foo={result2['foo']}, bar={result2['bar']}")
-
-print("=" * 60)
-```
-
-运行结果如下，bar 在第二次调用后变成了 ['a', 'b', 'a', 'b']——因为每次 invoke 都是一次完整的图执行（START → A → B → END），两次执行的输出被 add 归并器叠加在了一起。
-
-![image.png](/langgraph/images/ch3-checkpointer-02.jpg)
 
 ## 3.3. **状态的读取与修改**
 
@@ -300,137 +67,9 @@ LangGraph中还提供了**主动读取**和**手动修改**checkpoint状态的�
 
 **graph.get\_state(config)** 返回该线程的最新 checkpoint 对应的 StateSnapshot。如果 config 中**指定了 checkpoint\_id**，则返回指定的 checkpoint。
 
-```python
-"""
-get_state() —— 获取线程的最新状态或指定 checkpoint 的状态
-"""
-import operator
-
-from langgraph.graph import StateGraph, START, END
-from langgraph.checkpoint.memory import InMemorySaver
-from typing import Annotated
-from typing_extensions import TypedDict
-
-class State(TypedDict):
-    foo: str
-    bar: Annotated[list[str],operator.add]
-
-def node_a(state: State):
-    return {"foo": "a", "bar": ["a"]}
-
-def node_b(state: State):
-    return {"foo": "b", "bar": ["b"]}
-
-builder = StateGraph(State)
-builder.add_node("node_a", node_a)
-builder.add_node("node_b", node_b)
-
-builder.add_edge(START, "node_a")
-builder.add_edge("node_a", "node_b")
-builder.add_edge("node_b", END)
-
-graph = builder.compile(checkpointer=InMemorySaver())
-
-config = {"configurable": {"thread_id": "thread_001"}}
-graph.invoke({"foo": "", "bar": []}, config)
-
-# 获取最新状态
-latest = graph.get_state(config)
-print("【最新状态】")
-print(f"  values:      {latest.values}")
-print(f"  next:        {latest.next}")
-print(f"  config:      {latest.config}")
-print(f"  metadata:    {latest.metadata}")
-print(f"  parent_config:      {latest.parent_config}")
-print()
-
-# 获取指定 checkpoint_id 的状态
-target_checkpoint_id = latest.parent_config["configurable"]["checkpoint_id"]
-
-target_config = {
-    "configurable": {
-        "thread_id": "thread_001",
-        "checkpoint_id": target_checkpoint_id,
-    }
-}
-
-snapshot = graph.get_state(target_config)
-print("【指定 checkpoint 的状态】")
-print(f"  values:      {snapshot.values}")
-print(f"  next:        {snapshot.next}")
-print(f"  config:      {snapshot.config}")
-print(f"  metadata:    {snapshot.metadata}")
-print(f"  parent_config:      {snapshot.parent_config}")
-```
-
-运行结果如下：
-
-![image.png](/langgraph/images/ch3-checkpointer-03.jpg)
-
 ### **3.3.2. 获取状态历史**
 
 **graph.get\_state\_history(config)** 返回该线程所有 checkpoint 的迭代器，按时间倒序。实际业务中，get\_state\_history 最常见的用法是**按条件查找特定 checkpoint**——比如找到触发中断的那一步、找到某个节点执行前的状态等。
-
-```python
-"""演示 get_state_history() —— 遍历 checkpoint 历史并按条件筛选"""
-from langgraph.graph import StateGraph, START, END
-from langgraph.checkpoint.memory import InMemorySaver
-from typing import Annotated
-from typing_extensions import TypedDict
-from operator import add
-
-class State(TypedDict):
-    foo: str
-    bar: Annotated[list[str], add]
-
-def node_a(state: State):
-    return {"foo": "a", "bar": ["a"]}
-
-def node_b(state: State):
-    return {"foo": "b", "bar": ["b"]}
-
-builder = StateGraph(State)
-builder.add_node("node_a", node_a)
-builder.add_node("node_b", node_b)
-
-builder.add_edge(START, "node_a")
-builder.add_edge("node_a", "node_b")
-builder.add_edge("node_b", END)
-
-graph = builder.compile(checkpointer=InMemorySaver())
-
-config = {"configurable": {"thread_id": "thread_001"}}
-graph.invoke({"foo": "", "bar": []}, config)
-
-# 获取所有的 checkpoint 历史
-history = list(graph.get_state_history(config))
-print(f"共 {len(history)} 个 checkpoint")
-
-# 场景一：找到 node_b 执行前的那个 checkpoint
-before_b = None
-for s in history:
-    print(f"s={s}")
-    if s.next == ("node_b",):
-        before_b = s
-        break
-
-if before_b:
-    print(f"【node_b 执行前】values={before_b.values}")
-
-# 场景二：找到第一个 checkpoint（根，parent_config 为 None）
-root = None
-for s in history:
-    if s.parent_config is None:
-        root = s
-        break
-
-if root:
-    print(f"【根 checkpoint】step={root.metadata['step']}, values={root.values}")
-```
-
-以上代码运行结果如下：
-
-![image.png](/langgraph/images/ch3-checkpointer-04.jpg)
 
 以上代码注意如下几点：
 
@@ -441,77 +80,7 @@ if root:
 
 除了查看历史状态，Checkpointer 还支持**时间旅行重放**：在 invoke() 时指定一个**历史的 checkpoint\_id**，图会从该 checkpoint 之后重新执行节点——之前节点的**结果直接复用**，之后的节点（包括 LLM 调用和中断）重新运行。
 
-```python
-# 从历史 checkpoint 重放执行
-history = list(graph.get_state_history(config))
-past_checkpoint = history[2]  # 假设要回到第 3 个 checkpoint
-graph.invoke(None, past_checkpoint.config)  # 从该 checkpoint 之后重新执行
-```
-
 如下示例中是LangGraph中基于过去的某个checkpoint进行重放。
-
-```python
-"""Checkpoint Replay:从历史 checkpoint 重放执行"""
-import operator
-from typing import Annotated
-from typing_extensions import TypedDict
-
-from langgraph.graph import StateGraph, START, END
-from langgraph.checkpoint.memory import InMemorySaver
-
-class State(TypedDict):
-    foo: str
-    bar: Annotated[list[str], operator.add]
-
-def node_a(state: State):
-    """节点 A：写入 foo='a'，向 bar 追加 'a'"""
-    print("=== node_a 被执行 ===")
-    return {"foo": "a", "bar": ["a"]}
-
-def node_b(state: State):
-    """节点 B：写入 foo='b'，向 bar 追加 'b'"""
-    print("=== node_b 被执行 ===")
-    return {"foo": "b", "bar": ["b"]}
-
-builder = StateGraph(State)
-builder.add_node("node_a", node_a)
-builder.add_node("node_b", node_b)
-builder.add_edge(START, "node_a")
-builder.add_edge("node_a", "node_b")
-builder.add_edge("node_b", END)
-
-graph = builder.compile(checkpointer=InMemorySaver())
-
-if __name__ == "__main__":
-    config = {"configurable": {"thread_id": "thread_001"}}
-
-    # ---- 第一次：正常执行 ----
-    print("第一次：正常执行")
-    graph.invoke({"foo": "", "bar": []}, config)
-
-    print("=" * 55)
-
-    # ---- 查看历史 ----
-    history = list(graph.get_state_history(config))
-    print("\ncheckpoint 历史：")
-    for i, snap in enumerate(history):
-        print(f"  [{i}] step={snap.metadata['step']}, "
-              f"next={snap.next}, "
-              f"foo='{snap.values.get('foo', '')}', "
-              f"bar={snap.values.get('bar', [])}")
-
-    print("=" * 55)
-
-    # ---- Replay：从 step=1（node_a 已跑完，node_b 还没跑）重放 ----
-    replay_snapshot = history[1]  # next=('node_b',)
-    print(f"Replay：从 step=1 重放（next={replay_snapshot.next}）")
-    replay_result = graph.invoke(None, replay_snapshot.config)
-    print(f"replay_result 结果：{replay_result}")
-```
-
-以上代码运行结果如下：
-
-![image.png](/langgraph/images/ch3-checkpointer-05.jpg)
 
 可以看到基于step1进行checkpoint重放，node\_a节点没有执行，只有node\_b节点执行。
 
@@ -525,89 +94,6 @@ update\_state的**核心用途**：
 
 案例：手动修改状态，并基于某个节点进行状态分支。
 
-```python
-"""
-    update_state()：手动修改状态并观察效果
-"""
-import operator
-
-from langgraph.graph import StateGraph, START, END
-from langgraph.checkpoint.memory import InMemorySaver
-from typing import Annotated
-from typing_extensions import TypedDict
-
-class State(TypedDict):
-    foo: str
-    bar: Annotated[list[str], operator.add]
-
-def node_a(state: State):
-    return {"foo": "a", "bar": ["a"]}
-
-def node_b(state: State):
-    return {"foo": "b", "bar": ["b"]}
-
-builder = StateGraph(State)
-builder.add_node("node_a", node_a)
-builder.add_node("node_b", node_b)
-
-builder.add_edge(START, "node_a")
-builder.add_edge("node_a", "node_b")
-builder.add_edge("node_b", END)
-
-graph = builder.compile(checkpointer=InMemorySaver())
-
-if __name__ == "__main__":
-    config = {"configurable": {"thread_id": "thread_001"}}
-
-    # 调用graph
-    graph.invoke({"foo": "", "bar": []}, config)
-
-    # 获取最新的 checkpoint 状态
-    latest = graph.get_state(config)
-    print(f"【最新状态】：{latest}")
-
-    print("="*50)
-
-    # 使用 update_state 手动修改状态
-    updated_config = graph.update_state(
-        config,
-        values={"foo": "aaa", "bar": ["bbb"]},
-    )
-
-    # 获取最新的 checkpoint 状态
-    latest = graph.get_state(config)
-    print(f"【更新后最新状态】：{latest}，\n类型:{latest.metadata["source"]}")
-
-    print("="*50)
-
-    # 获取所有checkpoint
-    history = list(graph.get_state_history(config))
-    for checkpoint in history:
-        print(f"【checkpoint】：{checkpoint}")
-
-    print("=" * 50)
-
-    # 找到node_a 执行后的 checkpoint
-    after_a = None
-    for checkpoint in history:
-        if checkpoint.next == ("node_b",):
-            after_a = checkpoint
-            break
-
-    # 从 node_a 之后的 checkpoint 位置
-    fork_config = graph.update_state(
-        after_a.config, # after_a.config 中包含checkpoint_id ，表示从这个after_a处进行checkpoint分叉
-        values={"foo": "aaaa", "bar": ["bbbb"]}
-    )
-
-    fork_snapshot = graph.get_state(fork_config)
-    print(f"【node_a分支：】 {fork_snapshot}")
-```
-
-以上代码运行结果如下：
-
-![image.png](/langgraph/images/ch3-checkpointer-06.jpg)
-
 以上代码注意如下几点：
 
 1. update\_state不修改原checkpoint,会创建一个新checkpoint，其metadata["source"]为"**update**"，parent\_config指向当前最新 checkpoint，原有 checkpoint 链完整保留。
@@ -616,13 +102,6 @@ if __name__ == "__main__":
 ## 3.4. **持久化模式（Durability Modes）**
 
 持久化模式控制在图执行过程中，checkpoint 数据何时写入存储后端。LangGraph 提供了三种模式，在性能和可靠性之间提供不同的权衡。
-
-持久化使用方式：
-
-```python
-# 指定持久化模式
-graph.invoke(input_data, config, durability="sync")
-```
 
 持久化三种模式对比如下：
 
@@ -633,72 +112,7 @@ graph.invoke(input_data, config, durability="sync")
 | **checkpoint数量** | 只保留最终                 | 全部保留                     | 全部保留                    |
 | **可靠性**          | 最低（中间状态全部丢弃，进程崩溃无法恢复） | 较高（进程崩溃可能丢最后一个）          | 最高（每步都确保落盘）             |
 
-
 案例：演示三种模式使用。
-
-```python
-"""三种持久化模式 —— 观察 checkpoint 数量差异"""
-from langgraph.graph import StateGraph, START, END, MessagesState
-from langgraph.checkpoint.memory import InMemorySaver
-from langchain_core.messages import AIMessage, HumanMessage
-
-def echo_node(state: MessagesState):
-    """简单回显节点"""
-    return {"messages": [AIMessage(content="处理完成")]}
-
-builder = StateGraph(MessagesState)
-builder.add_node("echo_node", echo_node)
-builder.add_edge(START, "echo_node")
-builder.add_edge("echo_node", END)
-
-graph = builder.compile(checkpointer=InMemorySaver())
-
-if __name__ == "__main__":
-    # ---- exit 模式：仅退出时保存 ----
-    config_exit = {"configurable": {"thread_id": "thread_001"}}
-    graph.invoke(
-        {"messages": [HumanMessage(content="测试")]},
-        config_exit,
-        durability="exit",
-    )
-
-    # ---- async 模式：每步同步保存 ----
-    config_async = {"configurable": {"thread_id": "thread_002"}}
-    graph.invoke(
-        {"messages": [HumanMessage(content="测试")]},
-        config_async,
-        durability="async",
-    )
-
-    # ---- sync 模式：每步同步保存 ----
-    config_sync = {"configurable": {"thread_id": "thread_003"}}
-    graph.invoke(
-        {"messages": [HumanMessage(content="测试")]},
-        config_sync,
-        durability="sync",
-    )
-
-    # ---- 对比 ----
-    exit_history = list(graph.get_state_history(config_exit))
-    async_history = list(graph.get_state_history(config_async))
-    sync_history = list(graph.get_state_history(config_sync))
-
-    print(f"\nexit 模式: 只有 1 个（step=1），中间 step=-1 和 step=0 被丢弃")
-    for s in exit_history:
-        print(f"  step={s.metadata['step']}, next={s.next}")
-
-    print(f"\nasync 模式: 3 个（step=-1, step=0, step=1），完整保留")
-    for s in async_history:
-        print(f"  step={s.metadata['step']}, next={s.next}")
-
-    print(f"\nsync 模式: 3 个（step=-1, step=0, step=1），完整保留")
-    for s in sync_history:
-        print(f"  step={s.metadata['step']}, next={s.next}")
-```
-
-以上代码运行结果如下：
-
-![image.png](/langgraph/images/ch3-checkpointer-07.jpg)
 
 以上代码注意如下几点：
 
@@ -719,8 +133,6 @@ if __name__ == "__main__":
 
 特别注意：持久化存储支持的数据库可以通过“https://pypi.org/search/[”查看，搜索“langgraph-checkpoint-\*”查看对应需要安装的依赖和使用方式。](https://pypi.org/search/?o=&q=langgraph-checkpoint&page=2”查看，搜索“langgraph-checkpoint-*”查看对应需要安装的依赖和使用方式。)
 
-![image.png](/langgraph/images/ch3-checkpointer-08.jpg)
-
 ### **3.5.1. PostgreSQL搭建与操作**
 
 PostgreSQL（简称 Postgres）是一个开源的对象-关系型数据库管理系统（ORDBMS），由全球开发者社区维护，拥有超过 35 年的活跃开发历史。它被广泛认为是"世界上最先进的开源关系型数据库"，以可靠性、功能丰富性和 SQL 标准兼容性著称。
@@ -733,33 +145,7 @@ PostgreSQL中有如下几个核心概念：
 - Table：数据表。
 - Column:数据列。
 
-结合mysql来理解以上这几个概念：MySQL 的数据组织层级是：
-
-```text
-MySQL:  实例(Server) → 数据库(Database) → 表(Table) → 列(Column)
-```
-
-PostgreSQL 在数据库和表之间多了一层 Schema：
-
-```text
-PostgreSQL:  实例(Cluster) → 数据库(Database) → Schema → 表(Table) → 列(Column)
-```
-
 #### **3.5.1.1. PostgreSQL搭建**
-
-下面基于Linux中的docker搭建PostgreSQL，这里默认你已经安装好了Linux以及docker。可以直接运行如下命令拉取镜像及启动PostgreSQL：
-
-```bash
-docker run -d \
-  --name postgres16 \
-  -p 5432:5432 \
-  -e POSTGRES_PASSWORD=postgres123 \
-  -e POSTGRES_DB=langgraph_db \
-  -v postgres_data:/var/lib/postgresql/data \
-  --shm-size=256mb \
-  --restart=unless-stopped \
-  postgres:16
-```
 
 以上命令首次执行会先拉取postgresql的镜像，然后启动。以上命令解释如下：
 
@@ -777,59 +163,6 @@ docker run -d \
 
 #### **3.5.1.2. 操作PostgreSQL命令**
 
-docker 操作PostgreSQL命令：
-
-```bash
-#查看PostgreSQL容器日志
-docker logs -f postgres16
-
-#停止容器
-docker stop postgres16
-
-#后续启动容器
-docker start postgres16
-
-#重启容器
-docker restart postgres16
-
-# 删除容器（不会删数据卷，数据还在）
-docker rm postgres16
-
-# 删除容器 + 数据卷（数据永久丢失）
-docker rm postgres16
-docker volume rm postgres_data
-```
-
-PostgreSQL操作命令：
-
-```bash
-#检查容器状态（STATUS 列显示 "Up X seconds" 即为正常）
-docker ps
-
-查看启动日志，确认没有错误
-docker logs postgres16
-
-#进入PostgreSQL容器，用 psql 连接数据库验证
-docker exec -it postgres16 psql -U postgres -d langgraph_db
-
-#查看当前数据库
-langgraph_db=# SELECT current_database();
- current_database
-------------------
- langgraph_db
-(1 row)
-
-#查看PostgreSQL版本
-langgraph_db=# SELECT version();
-                                                       version
-----------------------------------------------------------------------------------------------------------------------
- PostgreSQL 16.14 (Debian 16.14-1.pgdg13+1) on x86_64-pc-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit
-(1 row)
-
-#使用“\q”退出
-langgraph_db=# \q
-```
-
 psql连接数据库验证参数解释如下：
 
 | **参数** | **含义** |
@@ -845,77 +178,7 @@ psql连接数据库验证参数解释如下：
 
 按照如下操作通过Navicate连接PostgreSQL。
 
-![image.png](/langgraph/images/ch3-checkpointer-09.jpg)
-
-![image.png](/langgraph/images/ch3-checkpointer-10.jpg)
-
-![image.png](/langgraph/images/ch3-checkpointer-11.jpg)
-
-![image.png](/langgraph/images/ch3-checkpointer-12.jpg)
-
-新建查询，测试如下语句：
-
-```sql
--- ============================================================
--- 1. 创建 person 表
--- ============================================================
-CREATE TABLE person (
-    -- SERIAL：自增整数，PostgreSQL 会自动创建一个 Sequence 对象
-    -- 等价于 MySQL 的 AUTO_INCREMENT，但底层机制不同
-    id      SERIAL       PRIMARY KEY,
-    -- VARCHAR(50)：最长 50 个字符的变长字符串
-    name    VARCHAR(50)  NOT NULL,
-    -- INT：整数类型，和 MySQL 的 INT 一样
-    age     INT          CHECK (age > 0 AND age < 150)
-);
-
--- ============================================================
--- 2. INSERT（插入数据）
--- ============================================================
--- 插入单行
-INSERT INTO person (name, age) VALUES ('张三', 25);
-
--- 一次插入多行
-INSERT INTO person (name, age) VALUES
-    ('李四', 30),
-    ('王五', 22);
-
--- id 是 SERIAL 自动生成的，不用手动指定
--- 如果想显式指定 id 也可以：
--- INSERT INTO person (id, name, age) VALUES (100, '赵六', 28);
-
--- 查看插入后的数据
-SELECT * FROM person;
-
--- ============================================================
--- 3. UPDATE
--- ============================================================
--- 把张三的年龄改为 26
-UPDATE person SET age = 26 WHERE name = '张三';
-
--- 查看修改后数据
-SELECT * FROM person;
-
--- ============================================================
--- 4. DELETE
--- ============================================================
--- 删除年龄小于 25 的行
-DELETE FROM person WHERE age < 25;
-
--- 查看修改后数据
-SELECT * FROM person;
-```
-
 ### **3.5.2. InMemorySaver**
-
-InMemorySaver适用于开发调试、编写测试用例，不适用于任何需要数据持久化的场景（进程重启数据丢失）。该方式前面章节已经大量使用，这里不再重复展示完整案例。核心使用方式：
-
-```python
-from langgraph.checkpoint.memory import InMemorySaver
-
-checkpointer = InMemorySaver()
-graph = builder.compile(checkpointer=checkpointer)
-```
 
 ### **3.5.3. SqliteSaver**
 
@@ -923,57 +186,9 @@ SqliteSaver 将 checkpoint 持久化到本地的 SQLite 文件，重启不丢。
 
 使用SqliteSaver需要安装如下依赖：
 
-```bash
-pip install langgraph-checkpoint-sqlite==3.1.1
-```
-
 案例：使用SqliteSaver存储Checkpoint。
 
-```python
-"""
-SqliteSaver ：使用 SQLite 文件持久化 checkpoint
-"""
-import operator
-import sqlite3
-from typing import Annotated
-from typing_extensions import TypedDict
-
-from langgraph.graph import StateGraph, START, END
-from langgraph.checkpoint.sqlite import SqliteSaver
-
-class State(TypedDict):
-    foo: str
-    bar: Annotated[list[str],operator.add]
-
-def node_a(state: State):
-    return {"foo": "a", "bar": ["a"]}
-
-def node_b(state: State):
-    return {"foo": "b", "bar": ["b"]}
-
-builder = StateGraph(State)
-builder.add_node("node_a", node_a)
-builder.add_node("node_b", node_b)
-
-builder.add_edge(START, "node_a")
-builder.add_edge("node_a", "node_b")
-builder.add_edge("node_b", END)
-
-# 连接 SQLite 数据库文件
-conn = sqlite3.connect("checkpoints.db", check_same_thread=False)
-
-# 创建 SqliteSaver
-checkpointer = SqliteSaver(conn)
-graph = builder.compile(checkpointer=checkpointer)
-
-config = {"configurable": {"thread_id": "thread_001"}}
-result = graph.invoke({"foo": "", "bar": []}, config)
-print(f"result:{result}")
-```
-
 以上代码当运行第一次时，在当前代码目录下会生成“checkpoints.db”文件，当第二次运行后会从该文件中获取到上次运行的状态，基于上次状态进行更新状态。
-
-![image.png](/langgraph/images/ch3-checkpointer-13.jpg)
 
 以上代码需要注意“sqlite3.connect("checkpoints.db", check\_same\_thread=False)”中的check\_same\_thread参数设置为False表示允许多个线程安全地共享同一个连接对象。
 
@@ -981,55 +196,7 @@ print(f"result:{result}")
 
 MySQLSaver 适合生产环境的多实例部署场景，可用于需要高可用和数据持久化的环境。使用MySqlSaver需要在对应环境中先安装如下依赖：
 
-```bash
-pip install langgraph-checkpoint-mysql==3.0.0 pymysql==1.1.2 cryptography==46.0.3
-```
-
 案例:使用MySqlSaver存储Checkpoint。
-
-```python
-"""
-MySqlSaver ：使用 MySQL 文件持久化 checkpoint
-"""
-import operator
-from typing import Annotated
-
-from langgraph.checkpoint.mysql.pymysql import PyMySQLSaver
-from typing_extensions import TypedDict
-
-from langgraph.graph import StateGraph, START, END
-
-class State(TypedDict):
-    foo: str
-    bar: Annotated[list[str],operator.add]
-
-def node_a(state: State):
-    return {"foo": "a", "bar": ["a"]}
-
-def node_b(state: State):
-    return {"foo": "b", "bar": ["b"]}
-
-builder = StateGraph(State)
-builder.add_node("node_a", node_a)
-builder.add_node("node_b", node_b)
-
-builder.add_edge(START, "node_a")
-builder.add_edge("node_a", "node_b")
-builder.add_edge("node_b", END)
-
-DB_URI = "mysql://root:123456@localhost:3306/langgraph_db"
-
-with PyMySQLSaver.from_conn_string(DB_URI) as checkpointer:
-    # 自动创建数据库表（首次运行）
-    checkpointer.setup()
-
-    # 创建 MySqlSaver
-    graph = builder.compile(checkpointer=checkpointer)
-
-    config = {"configurable": {"thread_id": "thread_001"}}
-    result = graph.invoke({"foo": "", "bar": []}, config)
-    print(f"result:{result}")
-```
 
 以上代码连续运行两次效果与SqliteSaver中的结果一样，但需要注意如下几点：
 
@@ -1040,58 +207,7 @@ with PyMySQLSaver.from_conn_string(DB_URI) as checkpointer:
 
 PostgresSaver 适合生产环境的多实例部署场景，使用PostgreSaver之前需要在对应的python环境中安装如下依赖：
 
-```bash
-pip install langgraph-checkpoint-postgres==3.1.1
-pip install psycopg-binary==3.3.4
-```
-
 案例：使用PostgreSaver存储Checkpoint。
-
-```python
-"""
-PostgresSaver：使用 PostgreSQL 持久化 checkpoint
-"""
-import operator
-from typing import Annotated
-
-from langgraph.checkpoint.postgres import PostgresSaver
-from typing_extensions import TypedDict
-
-from langgraph.graph import StateGraph, START, END
-
-class State(TypedDict):
-    foo: str
-    bar: Annotated[list[str],operator.add]
-
-def node_a(state: State):
-    return {"foo": "a", "bar": ["a"]}
-
-def node_b(state: State):
-    return {"foo": "b", "bar": ["b"]}
-
-builder = StateGraph(State)
-builder.add_node("node_a", node_a)
-builder.add_node("node_b", node_b)
-
-builder.add_edge(START, "node_a")
-builder.add_edge("node_a", "node_b")
-builder.add_edge("node_b", END)
-
-# 替换为你的实际数据库连接串
-DB_URI = "postgresql://postgres:postgres123@192.168.179.5:5432/langgraph_db"
-
-# from_conn_string 创建实例
-with PostgresSaver.from_conn_string(DB_URI) as checkpointer:
-    # 首次使用需要建表（后续可省略）
-    checkpointer.setup()
-
-    # 创建 PostgresSaver
-    graph = builder.compile(checkpointer=checkpointer)
-
-    config = {"configurable": {"thread_id": "thread_001"}}
-    result = graph.invoke({"foo": "", "bar": []}, config)
-    print(f"result:{result}")
-```
 
 以上代码连续运行两次效果与MySQLSaver中的结果一样且代码编写方式与MySQLSaver几乎一样。
 
@@ -1103,114 +219,13 @@ with PostgresSaver.from_conn_string(DB_URI) as checkpointer:
 
 整个流程是确定的，LLM 只在特定节点被调用（识别意图、生成回复），而不是自主决定整个流程，所以我们这里使用LangGraph来实现这个业务需求。
 
-![image.png](/langgraph/images/ch3-checkpointer-14.jpg)
-
 运行代码前，首先需要运行起来docker中的PostgreSQL:
-
-```bash
-docker run -d \
-  --name postgres16 \
-  -p 5432:5432 \
-  -e POSTGRES_PASSWORD=postgres123 \
-  -e POSTGRES_DB=langgraph_db \
-  -v postgres_data:/var/lib/postgresql/data \
-  --shm-size=256mb \
-  --restart=unless-stopped \
-  postgres:16
-
-# 如果存在对应的Postgre容器，可以直接启动
-docker start postgres16
-```
 
 如果PostgreSQL中有表和数据，需要删除表，以免影响后续存储。
 
 ### **3.6.1. python脚本直接运行**
 
 这种模式适合本地开发和调试，所有组件（图定义、Checkpointer、调用逻辑）都在一个 .py 文件中。**Checkpointer 直接在代码里创建并传给 compile()**。
-
-```python
-"""客服意图路由 + Postgres Checkpointer：同一 thread_id 多轮记忆"""
-import operator
-from typing import Annotated, Literal
-from typing_extensions import TypedDict
-from langchain_core.messages import HumanMessage, AIMessage, SystemMessage, AnyMessage
-from langgraph.graph import StateGraph, START, END
-from langgraph.checkpoint.postgres import PostgresSaver
-from init_llm import deepseek_llm
-
-# 1. 状态：messages 用 add 归并器（追加不覆盖），业务字段每次覆盖
-class ServiceState(TypedDict):
-    messages: Annotated[list[AnyMessage], operator.add]
-    user_input: str
-    intent: str        # refund / tech / consult / feedback
-    department: str
-    response: str
-
-# 2. 节点1：LLM 识别意图（四选一）
-def check_intent(state: ServiceState):
-    prompt = SystemMessage(content="判断用户意图：refund 退款 / tech 技术 / consult 咨询 / feedback 投诉。只回复一个单词。")
-    response = deepseek_llm.invoke([prompt, HumanMessage(content=state["user_input"])])
-    intent = response.content.strip().lower()
-    return {"intent": intent,
-            "messages": [AIMessage(content=f"[意图识别] {state['user_input']} -> {intent}")]}
-
-# 2a-2d. 四个处理节点：同一模式（部门名称 + 角色提示词不同）
-def make_handler(dept: str, role_prompt: str):
-    def handler(state: ServiceState):
-        response = deepseek_llm.invoke([
-            SystemMessage(content=role_prompt + " 回复控制在80字以内。"),
-            HumanMessage(content=state["user_input"]),
-        ])
-        return {"department": dept, "response": response.content,
-                "messages": [AIMessage(content=f"[路由] 已转到{dept}：{response.content}")]}
-    return handler
-
-handle_refund = make_handler("退款组", "你是退款客服专员，告知退款流程：核实订单→提交申请→3-5工作日到账。")
-handle_tech = make_handler("技术组", "你是技术支持，给出排查步骤：确认现象→重启/更新→升级高级工程师。")
-handle_consult = make_handler("咨询组", "你是业务咨询顾问，热情专业解答产品问题。")
-handle_feedback = make_handler("客服组", "你是客户关系专员，真诚致歉并记录反馈，24小时内主管回访。")
-
-def summarize(state: ServiceState):
-    """节点3：汇总最终处理摘要"""
-    return {"messages": [AIMessage(content=(
-        f"【处理摘要】意图={state['intent']} | 部门={state['department']} | 回复={state['response']}"))]}
-
-# 3. 条件边路由函数
-def route_by_intent(state: ServiceState) -> Literal["handle_refund", "handle_tech", "handle_consult", "handle_feedback"]:
-    intent_map = {"refund": "handle_refund", "tech": "handle_tech",
-                  "consult": "handle_consult", "feedback": "handle_feedback"}
-    return intent_map.get(state["intent"], "handle_consult")   # 无法识别默认咨询
-
-# 4. 建图：START → check_intent → 条件路由 → 4 分支 → 汇聚 summarize → END
-builder = StateGraph(ServiceState)
-for name, fn in [("check_intent", check_intent), ("handle_refund", handle_refund),
-                 ("handle_tech", handle_tech), ("handle_consult", handle_consult),
-                 ("handle_feedback", handle_feedback), ("summarize", summarize)]:
-    builder.add_node(name, fn)
-builder.add_edge(START, "check_intent")
-builder.add_conditional_edges("check_intent", route_by_intent,
-                              ["handle_refund", "handle_tech", "handle_consult", "handle_feedback"])
-for node in ["handle_refund", "handle_tech", "handle_consult", "handle_feedback"]:
-    builder.add_edge(node, "summarize")
-builder.add_edge("summarize", END)
-
-# 5. 运行：注入 Checkpointer，按 thread_id 保存/恢复状态
-if __name__ == "__main__":
-    DB_URI = "postgresql://postgres:postgres123@192.168.179.5:5432/langgraph_db"
-    with PostgresSaver.from_conn_string(DB_URI) as checkpointer:
-        checkpointer.setup()
-        graph = builder.compile(checkpointer=checkpointer)
-
-        # 同一 thread_id 的多轮调用共享历史；换 thread_id 就是新会话
-        config = {"configurable": {"thread_id": "user_001"}}
-        r1 = graph.invoke({"user_input": "我买的商品坏了，要求退款", "messages": []}, config=config)
-        r2 = graph.invoke({"user_input": "那多久能到账？", "messages": []}, config=config)
-        print(len(r2["messages"]), r2["messages"][-1].content)
-```
-
-以上代码运行结果如下：
-
-![image.png](/langgraph/images/ch3-checkpointer-15.jpg)
 
 当多次重复运行代码后，可以看到最终每个thread\_id输出的result['messages']会有之前的状态。
 
@@ -1220,41 +235,9 @@ if __name__ == "__main__":
 
 **langgraph dev 会自动注入一个 Checkpointer**，默认是存储在内存中，如果我们启动langgraph dev使用自己的Checkpointer 需要在langgraph.json中配置“checkpointer”，这样运行langgraph dev后会自动注入自己的checkpointer替换原有的内存Checkpointer。
 
-案例代码文件结构如下：
-
-```text
-项目根目录/
-├── langgraph.json                              # 部署配置
-├── .env                                        # 环境变量
-├── init_llm.py                                 # LLM 初始化
-└── 03_langgraph_checkpointer/
-    └── 13_langgraph_checkpoint_demo/
-        ├── graph.py                            # 图定义
-        ├── checkpointer.py                     # 自定义Checkpointer
-        └── client.py                           # 远程调用客户端
-```
-
 #### **3.6.2.1. langgraph.json代码**
 
 首先在langgraph.json中增加如下代码
-
-```json
-{
-  ... ...
-  "graphs": {
-    "agent": "./02_langgraph_use/05_langgraph_dev_demo.py:graph",
-    "weather_agent": "./02_langgraph_use/06_agent_demo.py:agent",
-    "langgraph_checkpoint":       "./03_langgraph_checkpointer/13_langgraph_checkpoint_demo/graph.py:graph"
-  },
-
-  "checkpointer": {
-    "backend": "custom",
-    "path": "./03_langgraph_checkpointer/13_langgraph_checkpoint_demo/checkpointer.py:get_checkpointer"
-  },
-
-  ... ...
-}
-```
 
 以上配置注意如下几点：
 
@@ -1263,22 +246,6 @@ if __name__ == "__main__":
 
 #### **3.6.2.2.** **checkpointer.py 代码**
 
-checkpointer.py代码如下：
-
-```python
-from langgraph.checkpoint.postgres.aio import AsyncPostgresSaver
-from contextlib import asynccontextmanager
-
-DB_URI = "postgresql://postgres:postgres123@192.168.179.5:5432/langgraph_db"
-
-@asynccontextmanager
-async def get_checkpointer():
-    """创建 AsyncPostgresSaver 实例"""
-    async with AsyncPostgresSaver.from_conn_string(DB_URI) as checkpointer:
-        await checkpointer.setup()
-        yield checkpointer
-```
-
 checkpointer.py代码注意如下几点：
 
 1. 自定义checkpointer中需要使用**异步**方式（因为langgraph dev服务启动后使用异步方式调用图，所以这里需要设置为异步），
@@ -1286,108 +253,11 @@ checkpointer.py代码注意如下几点：
 
 #### **3.6.2.3.** **graph.py 代码**
 
-graph.py代码如下：
-
-```python
-# graph.py —— 通过 langgraph dev 运行：不传 checkpointer，从 langgraph.json 读取配置自动注入
-import operator
-from typing import Annotated, Literal
-from typing_extensions import TypedDict
-from langchain_core.messages import HumanMessage, AIMessage, SystemMessage, AnyMessage
-from langgraph.graph import StateGraph, START, END
-from init_llm import deepseek_llm
-
-# 1. 状态 / 2. 节点（check_intent、make_handler 生成的四个 handle_*、summarize）
-#    与上一节“python脚本直接运行”完全相同，此处省略节点实现
-# 3. 路由逻辑 route_by_intent 同前
-# 4. 构建图
-builder = StateGraph(ServiceState)
-builder.add_node("check_intent", check_intent)
-builder.add_node("handle_refund", handle_refund)
-builder.add_node("handle_tech", handle_tech)
-builder.add_node("handle_consult", handle_consult)
-builder.add_node("handle_feedback", handle_feedback)
-builder.add_node("summarize", summarize)
-
-builder.add_edge(START, "check_intent")
-builder.add_conditional_edges("check_intent", route_by_intent,
-                              ["handle_refund", "handle_tech", "handle_consult", "handle_feedback"])
-for node in ["handle_refund", "handle_tech", "handle_consult", "handle_feedback"]:
-    builder.add_edge(node, "summarize")
-builder.add_edge("summarize", END)
-
-# 不传 checkpointer，由 langgraph dev 依据配置自动注入
-graph = builder.compile()
-```
-
 以上graph.py代码注意点如下：
 
 1. compile()不传checkpointer，langgraph dev从langgraph.json读取配置自动注入。
 
 #### **3.6.2.4.** **client.py 代码**
-
-client.py代码如下：
-
-```python
-"""
-客服路由系统 —— 交互式命令行客户端
-"""
-import asyncio
-import uuid
-
-from langgraph_sdk import get_client
-
-client = get_client(url="http://127.0.0.1:2024")
-
-async def main():
-    # 首次启动如果用户输入thread_id 就用用户的thread_id 否则自动创建一个thread_id
-    current_thread_id = "435973d3-40f0-49d1-8bb4-1fb2574d55ca"
-
-    if len(current_thread_id.strip()) != 36:
-        # 如果用户没有输入thread_id 则自动创建一个thread_id
-        current_thread_id = str(uuid.uuid4())
-
-    # 在服务端注册这个 thread_id
-    # if_exists="do_nothing"：已存在则复用（恢复 Checkpointer 保存的上下文），不存在则新建
-    await client.threads.create(thread_id=current_thread_id, if_exists="do_nothing")
-
-    print(f"当前thread_id: {current_thread_id}")
-
-    while True:
-        try:
-            user_input = input("[用户]: ").strip()
-        except (EOFError, KeyboardInterrupt):
-            print("\n 【输出错误，再见！】\n")
-            break
-
-        if not user_input:
-            continue
-
-        print("处理中...\n\n")
-
-        try:
-            result = await client.runs.wait(
-                current_thread_id,
-                "langgraph_checkpoint",
-                input={
-                    "messages": [{"role": "user", "content": user_input}],
-                    "user_input": user_input,
-                    "intent": "",
-                    "department": "",
-                    "response": "",
-                },
-            )
-
-            print(f"对话内容：{user_input}; 意图: {result['intent']} ;部门: {result['department']}")
-            print(f"回复: {result['response']}")
-            print("result:", result)
-
-        except Exception as e:
-            print(f"请求失败: {e}")
-
-if __name__ == "__main__":
-    asyncio.run(main())
-```
 
 以上client.py代码注意如下几点：
 
@@ -1400,34 +270,10 @@ if __name__ == "__main__":
 
 首先需要运行起来docker中的PostgreSQL:
 
-```bash
-docker run -d \
-  --name postgres16 \
-  -p 5432:5432 \
-  -e POSTGRES_PASSWORD=postgres123 \
-  -e POSTGRES_DB=langgraph_db \
-  -v postgres_data:/var/lib/postgresql/data \
-  --shm-size=256mb \
-  --restart=unless-stopped \
-  postgres:16
-
-# 如果存在对应的Postgre容器，可以直接启动
-docker start postgres16
-```
-
 **2. 启动LangGraph dev**
 
 在项目中断启动LangGraph dev:
 
-![image.png](/langgraph/images/ch3-checkpointer-16.jpg)
-
 **3.** **启动client.py****，输入如下对话**
-
-```text
-我上周买的耳机有杂音，我要退货退款！
-你好，请问你们的企业版和个人版有什么区别？
-你们的App更新之后就一直在闪退，根本用不了！
-App更新后一直闪退，怎么解决？
-```
 
 重启client后，再次对话，只要thread\_id相同，之前保存的状态也可以看到。
