@@ -120,6 +120,27 @@ body {
   }
 }
 
+/* Left page outline: shorten long headings to a single line, full text on hover. */
+.VPDocAsideOutline .outline-link {
+  display: block;
+  max-width: 100%;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  line-height: 28px;
+  padding-top: 2px;
+  padding-bottom: 2px;
+  transition: color .2s ease;
+}
+
+.VPDocAsideOutline .outline-link:hover {
+  color: var(--vp-c-brand-1);
+}
+
+.VPDocAsideOutline .outline-title {
+  letter-spacing: .04em;
+}
+
 .dark {
   --vp-c-bg: #262421;
   --vp-c-bg-soft: #302d28;
