@@ -77,8 +77,8 @@ body {
   }
 
   .VPDoc.has-sidebar .aside {
-    flex: 0 0 224px;
-    max-width: 224px;
+    flex: 0 0 264px;
+    max-width: 264px;
     padding-left: 24px;
   }
 
@@ -89,7 +89,7 @@ body {
 
   .VPDoc.has-sidebar .aside-container,
   .VPDoc.has-sidebar .aside-curtain {
-    width: 200px;
+    width: 240px;
   }
 }
 
@@ -120,25 +120,14 @@ body {
   }
 }
 
-/* Left page outline: shorten long headings to a single line, full text on hover. */
-.VPDocAsideOutline .outline-link {
-  display: block;
-  max-width: 100%;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-  line-height: 28px;
-  padding-top: 2px;
-  padding-bottom: 2px;
-  transition: color .2s ease;
+/* The collapsible heading tree (TocTree.vue) replaces VitePress's flat outline. */
+.VPDocAsideOutline {
+  display: none !important;
 }
 
-.VPDocAsideOutline .outline-link:hover {
-  color: var(--vp-c-brand-1);
-}
-
-.VPDocAsideOutline .outline-title {
-  letter-spacing: .04em;
+/* Give the custom tree a little breathing room under the nav bar. */
+.VPDoc .aside .aside-content > .toc-tree {
+  padding-top: 4px;
 }
 
 .dark {
