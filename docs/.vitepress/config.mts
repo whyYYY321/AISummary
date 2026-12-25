@@ -118,6 +118,19 @@ export default withMermaid(defineConfig({
         {
           text: '面试考核',
           link: '/interview/'
+        },
+        {
+          text: '大标题索引',
+          items: [
+            { text: '一、企业级考核知识点全景分析', link: '/interview/#一、企业级考核知识点全景分析' },
+            { text: '二、LangChain 模型与 Agent 开发（14 题）', link: '/interview/#二、langchain-模型与-agent-开发-14-题' },
+            { text: '三、短期记忆、长期记忆及 Runtime（16 题）', link: '/interview/#三、短期记忆、长期记忆及-runtime-16-题' },
+            { text: '四、MCP 集成与安全机制（6 题）', link: '/interview/#四、mcp-集成与安全机制-6-题' },
+            { text: '五、LangGraph 工作流编排（21 题）', link: '/interview/#五、langgraph-工作流编排-21-题' },
+            { text: '六、多智能体项目开发（9 题）', link: '/interview/#六、多智能体项目开发-9-题' },
+            { text: '七、RAG 企业知识库开发（16 题）', link: '/interview/#七、rag-企业知识库开发-16-题' },
+            { text: '八、多模态 RAG 与 RAGAS（4 题）', link: '/interview/#八、多模态-rag-与-ragas-4-题' }
+          ]
         }
       ]
     },
