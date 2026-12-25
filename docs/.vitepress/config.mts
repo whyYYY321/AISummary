@@ -25,7 +25,8 @@ export default withMermaid(defineConfig({
           { text: 'LangGraph', link: '/langgraph/' },
           { text: '携程助手项目', link: '/ctrip/' },
           { text: 'RAG', link: '/rag/' },
-          { text: 'OpenClaw 企业实战', link: '/openclaw/' }
+          { text: 'OpenClaw 企业实战', link: '/openclaw/' },
+          { text: '面试考核题库', link: '/interview/' }
         ]
       }
     ],
@@ -111,6 +112,12 @@ export default withMermaid(defineConfig({
         {
           text: 'OpenClaw 企业实战',
           link: '/openclaw/'
+        }
+      ],
+      '/interview/': [
+        {
+          text: '面试考核',
+          link: '/interview/'
         }
       ]
     },
