@@ -1,6 +1,6 @@
 # Python网络和并发编程知识总结 - 2026-11-10
 
-> 关联：[Python 高级编程知识总结](/python/advanced)｜[Python 基础编程知识总结](/python/basic)｜[Docker & K8s 知识总结](/ops/docker-k8s)
+> 关联：[Python 高级编程知识总结](/python/advanced)｜[Python 基础编程知识总结](/python/basic)｜[Docker 知识总结](/ops/docker)
 
 一句话主线：**先让两台机器能说话（socket），再让一台机器同时干很多事（进程 / 线程 / 协程），最后把两者拼成一个聊天室。**
 

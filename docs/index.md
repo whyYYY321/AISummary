@@ -78,14 +78,18 @@ groups:
     icon: 🐳
     color: '#2e9e8f'
     title: 运维与云原生
-    meta: 3 篇笔记
-    details: Docker 容器化与 Kubernetes 集群编排：镜像、数据卷、Compose、集群架构、核心资源对象与命令速查，附 9 道面试真题。
+    meta: 5 篇笔记
+    details: Docker 与 Kubernetes 独立分册：Docker 镜像、数据卷、Dockerfile、Compose；K8s 集群架构、核心资源对象与命令速查，附 9 道面试真题。
     link: /ops/
     items:
-      - title: Docker & K8s 知识总结
-        link: /ops/docker-k8s
-      - title: Docker & K8s 速查笔记
-        link: /ops/docker-k8s-ref
+      - title: Docker 知识总结
+        link: /ops/docker
+      - title: Docker 速查笔记
+        link: /ops/docker-ref
+      - title: Kubernetes 知识总结
+        link: /ops/k8s
+      - title: K8s 速查笔记
+        link: /ops/k8s-ref
       - title: Docker & K8s 面试真题（9 题）
         link: /ops/interview
   - key: ai

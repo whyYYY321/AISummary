@@ -1,7 +1,7 @@
 # Docker & K8s 面试真题
 
 > 摘自《面试真题整理》「一、部署、容器与云原生」，共 9 题（Q1–Q9），难度分级：⭐ 基础概念 · ⭐⭐ 原理理解 · ⭐⭐⭐ 工程实战。
-> 完整 75 题见[面试真题整理（全本）](/interview/real-questions)，配套笔记见 [Docker & K8s 知识总结](./docker-k8s.md) 与 [Docker & K8s 速查笔记](./docker-k8s-ref.md)。
+> 完整 75 题见[面试真题整理（全本）](/interview/real-questions)，配套笔记见 [Docker 知识总结](./docker.md)、[Docker 速查笔记](./docker-ref.md)、[Kubernetes 知识总结](./k8s.md) 与 [K8s 速查笔记](./k8s-ref.md)。
 
 ## 一、部署、容器与云原生
 

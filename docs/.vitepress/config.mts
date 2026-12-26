@@ -36,8 +36,10 @@ export default withMermaid(defineConfig({
         text: '运维',
         items: [
           { text: '模块首页', link: '/ops/' },
-          { text: 'Docker & K8s 知识总结', link: '/ops/docker-k8s' },
-          { text: 'Docker & K8s 速查笔记', link: '/ops/docker-k8s-ref' },
+          { text: 'Docker 知识总结', link: '/ops/docker' },
+          { text: 'Docker 速查笔记', link: '/ops/docker-ref' },
+          { text: 'Kubernetes 知识总结', link: '/ops/k8s' },
+          { text: 'K8s 速查笔记', link: '/ops/k8s-ref' },
           { text: 'Docker & K8s 面试真题', link: '/ops/interview' }
         ]
       },
@@ -97,10 +99,17 @@ export default withMermaid(defineConfig({
           link: '/ops/'
         },
         {
-          text: 'Docker & K8s',
+          text: 'Docker',
           items: [
-            { text: 'Docker & K8s 知识总结', link: '/ops/docker-k8s' },
-            { text: 'Docker & K8s 速查笔记', link: '/ops/docker-k8s-ref' }
+            { text: 'Docker 知识总结', link: '/ops/docker' },
+            { text: 'Docker 速查笔记', link: '/ops/docker-ref' }
+          ]
+        },
+        {
+          text: 'Kubernetes',
+          items: [
+            { text: 'Kubernetes 知识总结', link: '/ops/k8s' },
+            { text: 'K8s 速查笔记', link: '/ops/k8s-ref' }
           ]
         },
         {
