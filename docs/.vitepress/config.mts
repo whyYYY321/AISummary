@@ -36,10 +36,14 @@ export default withMermaid(defineConfig({
         text: '运维',
         items: [
           { text: '模块首页', link: '/ops/' },
+          { text: 'Linux 命令分类总结', link: '/ops/linux' },
+          { text: 'Linux 命令速查表', link: '/ops/linux-ref' },
+          { text: 'Shell 脚本编程知识总结', link: '/ops/shell' },
           { text: 'Docker 知识总结', link: '/ops/docker' },
           { text: 'Docker 速查笔记', link: '/ops/docker-ref' },
           { text: 'Kubernetes 知识总结', link: '/ops/k8s' },
           { text: 'K8s 速查笔记', link: '/ops/k8s-ref' },
+          { text: 'Linux & Shell 面试真题', link: '/ops/linux-interview' },
           { text: 'Docker & K8s 面试真题', link: '/ops/interview' }
         ]
       },
@@ -99,6 +103,14 @@ export default withMermaid(defineConfig({
           link: '/ops/'
         },
         {
+          text: 'Linux 与 Shell',
+          items: [
+            { text: 'Linux 命令分类总结', link: '/ops/linux' },
+            { text: 'Linux 命令速查表', link: '/ops/linux-ref' },
+            { text: 'Shell 脚本编程知识总结', link: '/ops/shell' }
+          ]
+        },
+        {
           text: 'Docker',
           items: [
             { text: 'Docker 知识总结', link: '/ops/docker' },
@@ -115,6 +127,7 @@ export default withMermaid(defineConfig({
         {
           text: '面试真题',
           items: [
+            { text: 'Linux & Shell 面试真题（10 题）', link: '/ops/linux-interview' },
             { text: 'Docker & K8s 面试真题（9 题）', link: '/ops/interview' }
           ]
         }
@@ -123,6 +136,51 @@ export default withMermaid(defineConfig({
         {
           text: '大数据',
           link: '/bigdata/'
+        },
+        {
+          text: '分布式协调',
+          items: [
+            { text: 'ZooKeeper 知识总结', link: '/bigdata/zookeeper' }
+          ]
+        },
+        {
+          text: 'Hadoop',
+          items: [
+            { text: 'HDFS 知识总结', link: '/bigdata/hdfs' },
+            { text: 'MapReduce 知识总结', link: '/bigdata/mapreduce' },
+            { text: 'YARN 知识总结', link: '/bigdata/yarn' }
+          ]
+        },
+        {
+          text: '数据仓库',
+          items: [
+            { text: 'Hive 知识总结', link: '/bigdata/hive' }
+          ]
+        },
+        {
+          text: 'Scala',
+          items: [
+            { text: 'Scala 基础语法', link: '/bigdata/scala-basic' },
+            { text: 'Scala 面向对象', link: '/bigdata/scala-oop' },
+            { text: 'Scala 高阶函数', link: '/bigdata/scala-higher-order' },
+            { text: 'Scala 集合与泛型', link: '/bigdata/scala-collection' },
+            { text: 'Scala 模式匹配', link: '/bigdata/scala-pattern-matching' },
+            { text: 'Scala IO 流与隐式', link: '/bigdata/scala-io-implicit' }
+          ]
+        },
+        {
+          text: 'Spark',
+          items: [
+            { text: 'Spark Core', link: '/bigdata/spark-core' },
+            { text: 'Spark SQL', link: '/bigdata/spark-sql' },
+            { text: 'Spark 优化', link: '/bigdata/spark-optimize' }
+          ]
+        },
+        {
+          text: '面试真题',
+          items: [
+            { text: '大数据阶段一面试真题（47 题）', link: '/bigdata/interview' }
+          ]
         }
       ],
       '/java/': [

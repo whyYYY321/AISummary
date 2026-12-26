@@ -70,26 +70,48 @@ groups:
     icon: 📊
     color: '#c08a2e'
     title: 大数据
-    meta: 整理中
-    details: Hadoop、Hive、Spark、Flink 等大数据笔记整理中；NumPy 与 Pandas 已归入 Python 模块。
+    meta: 15 篇笔记
+    details: ZooKeeper、Hadoop（HDFS / MapReduce / YARN）、Hive 数仓、Scala 与 Spark（Core / SQL / 优化），附 47 道阶段一面试真题。
     link: /bigdata/
-    pending: true
+    items:
+      - title: ZooKeeper 知识总结
+        link: /bigdata/zookeeper
+      - title: HDFS 知识总结
+        link: /bigdata/hdfs
+      - title: MapReduce 知识总结
+        link: /bigdata/mapreduce
+      - title: YARN 知识总结
+        link: /bigdata/yarn
+      - title: Hive 知识总结
+        link: /bigdata/hive
+      - title: Spark Core
+        link: /bigdata/spark-core
+      - title: Spark SQL
+        link: /bigdata/spark-sql
+      - title: Spark 优化
+        link: /bigdata/spark-optimize
+      - title: 大数据阶段一面试真题（47 题）
+        link: /bigdata/interview
   - key: ops
     icon: 🐳
     color: '#2e9e8f'
     title: 运维与云原生
-    meta: 5 篇笔记
-    details: Docker 与 Kubernetes 独立分册：Docker 镜像、数据卷、Dockerfile、Compose；K8s 集群架构、核心资源对象与命令速查，附 9 道面试真题。
+    meta: 9 篇笔记
+    details: Linux 命令与 Shell 脚本、Docker 与 Kubernetes 独立分册，附 Linux & Shell（10 题）与 Docker & K8s（9 题）面试真题。
     link: /ops/
     items:
+      - title: Linux 命令分类总结
+        link: /ops/linux
+      - title: Linux 命令速查表
+        link: /ops/linux-ref
+      - title: Shell 脚本编程知识总结
+        link: /ops/shell
       - title: Docker 知识总结
         link: /ops/docker
-      - title: Docker 速查笔记
-        link: /ops/docker-ref
       - title: Kubernetes 知识总结
         link: /ops/k8s
-      - title: K8s 速查笔记
-        link: /ops/k8s-ref
+      - title: Linux & Shell 面试真题（10 题）
+        link: /ops/linux-interview
       - title: Docker & K8s 面试真题（9 题）
         link: /ops/interview
   - key: ai
