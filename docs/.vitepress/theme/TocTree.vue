@@ -13,7 +13,6 @@ const state = reactive({
 })
 
 let ordered: { id: string; el: HTMLElement }[] = []
-const parentOf = new Map<string, string | null>()
 let rafId = 0
 
 function headingText(el: HTMLElement): string {
@@ -44,7 +43,6 @@ function buildTree() {
   const tree: TocNode[] = []
   const stack: TocNode[] = []
   ordered = []
-  parentOf.clear()
 
   for (const el of elements) {
     const node: TocNode = {
@@ -61,25 +59,25 @@ function buildTree() {
     const parent = stack[stack.length - 1] ?? null
     if (parent) parent.children.push(node)
     else tree.push(node)
-    parentOf.set(node.id, parent ? parent.id : null)
     stack.push(node)
     ordered.push({ id: node.id, el })
   }
 
   roots.value = tree
+
+  state.collapsed.clear()
+  const collect = (nodes: TocNode[], depth: number) => {
+    for (const node of nodes) {
+      if (depth > 0 && node.children.length) state.collapsed.add(node.id)
+      collect(node.children, depth + 1)
+    }
+  }
+  collect(tree, 0)
 }
 
 function toggle(id: string) {
   if (state.collapsed.has(id)) state.collapsed.delete(id)
   else state.collapsed.add(id)
-}
-
-function expandAncestors(id: string) {
-  let parent = parentOf.get(id) ?? null
-  while (parent) {
-    state.collapsed.delete(parent)
-    parent = parentOf.get(parent) ?? null
-  }
 }
 
 function keepActiveVisible(id: string) {
@@ -119,7 +117,6 @@ function updateActive() {
 
   if (state.activeId !== activeId) {
     state.activeId = activeId
-    expandAncestors(activeId)
     requestAnimationFrame(() => keepActiveVisible(activeId))
   }
 }
