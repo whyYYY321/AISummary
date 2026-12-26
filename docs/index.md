@@ -70,6 +70,7 @@ groups:
     title: AI 大模型应用
     meta: 7 个模块
     details: LangChain、LangGraph、RAG 与项目实战，覆盖 Agent 开发、企业实战与面试题库。
+    link: /langchain/
     wide: true
     items:
       - title: LangChain
