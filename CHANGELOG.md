@@ -2,6 +2,8 @@
 
 ## 未发布
 
+- 2026-12-26：统一模块顺序为 Java、Python、大数据、运维、AI：首页 tagline、首页卡片顺序与顶部导航依次调整，站点 description 同步改写。影响范围为 docs/index.md 与 docs/.vitepress/config.mts。
+
 - 2026-12-26：首页「AI 大模型应用」卡片标题区增加跳转链接（指向 /langchain/），与其它模块卡片一致支持点击进入并显示 ↗ 箭头与悬停高亮。影响范围为 docs/index.md。
 
 - 2026-12-26：首页优化：「学习入口」改为「笔记入口」；大模块子条目改为固定显示 3 行（宽卡片 2 列 × 2 行共 4 项），超出部分在列表内滚轮滚动查看，并新增随主题色的细滚动条；模块顺序调整为 Java 后端、Python 编程最前；主按钮文案精简为「开始阅读」。影响范围为 docs/index.md 与 docs/.vitepress/theme/KnowledgeHome.vue。

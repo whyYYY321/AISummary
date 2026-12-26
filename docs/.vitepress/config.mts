@@ -6,7 +6,7 @@ export default withMermaid(defineConfig({
   base: '/AISummary/',
   lang: 'zh-CN',
   title: '知识库笔记',
-  description: '个人知识库：Python、运维与云原生、大数据、AI 大模型（LangChain、LangGraph、RAG）与 Java 学习笔记',
+  description: '个人知识库：Java、Python、大数据、运维与云原生、AI 大模型（LangChain、LangGraph、RAG）学习笔记',
   cleanUrls: true,
   ignoreDeadLinks: true,
 
@@ -18,6 +18,7 @@ export default withMermaid(defineConfig({
     aside: 'left',
     nav: [
       { text: '首页', link: '/' },
+      { text: 'Java', link: '/java/' },
       {
         text: 'Python',
         items: [
@@ -30,6 +31,7 @@ export default withMermaid(defineConfig({
           { text: 'Python 面试真题', link: '/python/interview' }
         ]
       },
+      { text: '大数据', link: '/bigdata/' },
       {
         text: '运维',
         items: [
@@ -39,7 +41,6 @@ export default withMermaid(defineConfig({
           { text: 'Docker & K8s 面试真题', link: '/ops/interview' }
         ]
       },
-      { text: '大数据', link: '/bigdata/' },
       {
         text: 'AI',
         items: [
@@ -51,8 +52,7 @@ export default withMermaid(defineConfig({
           { text: 'Agent Loop & Loop Engineering', link: '/agent-loop/' },
           { text: '面试考核题库', link: '/interview/' }
         ]
-      },
-      { text: 'Java', link: '/java/' }
+      }
     ],
 
     sidebar: {

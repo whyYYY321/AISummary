@@ -4,7 +4,7 @@ layout: page
 hero:
   name: 知识库笔记
   text: 从编程基础到 AI 大模型应用
-  tagline: Python、运维、大数据、AI 与 Java 五大方向的学习笔记与项目实战复盘。
+  tagline: Java、Python、大数据、运维与 AI 五大方向的学习笔记与项目实战复盘。
   actions:
     - text: 开始阅读
       link: /python/
@@ -42,6 +42,14 @@ groups:
         link: /python/chatroom-flow
       - title: Python 面试真题（25 题）
         link: /python/interview
+  - key: bigdata
+    icon: 📊
+    color: '#c08a2e'
+    title: 大数据
+    meta: 整理中
+    details: Hadoop、Hive、Spark、Flink 等大数据笔记整理中；NumPy 与 Pandas 已归入 Python 模块。
+    link: /bigdata/
+    pending: true
   - key: ops
     icon: 🐳
     color: '#2e9e8f'
@@ -56,14 +64,6 @@ groups:
         link: /ops/docker-k8s-ref
       - title: Docker & K8s 面试真题（9 题）
         link: /ops/interview
-  - key: bigdata
-    icon: 📊
-    color: '#c08a2e'
-    title: 大数据
-    meta: 整理中
-    details: Hadoop、Hive、Spark、Flink 等大数据笔记整理中；NumPy 与 Pandas 已归入 Python 模块。
-    link: /bigdata/
-    pending: true
   - key: ai
     icon: 🤖
     color: '#a44930'
