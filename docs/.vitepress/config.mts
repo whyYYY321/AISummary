@@ -112,6 +112,12 @@ export default withMermaid(defineConfig({
         {
           text: 'OpenClaw 企业实战',
           link: '/openclaw/'
+        },
+        {
+          text: '企业实战项目案例',
+          items: [
+            { text: '基于 Harness Engineering 架构的企业实战项目', link: '/openclaw/harness-project' }
+          ]
         }
       ],
       '/interview/': [
