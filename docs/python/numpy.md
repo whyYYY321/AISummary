@@ -1,6 +1,6 @@
 # NumPy 知识总结 - 2026-11-28
 
-> 关联：[Python 基础编程知识总结](/python/basic)、[Python 高级编程知识总结](/python/advanced)、[Pandas 知识总结](/bigdata/pandas)
+> 关联：[Python 基础编程知识总结](/python/basic)、[Python 高级编程知识总结](/python/advanced)、[Pandas 知识总结](/python/pandas)
 > 素材：课件《第4章-图解数组计算模块NumPy》（杨淑娟）+ 工作区 16 个 .ipynb 实操笔记
 
 ---

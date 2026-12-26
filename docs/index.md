@@ -14,8 +14,8 @@ groups:
     icon: 🐍
     color: '#3b7ddd'
     title: Python 编程
-    meta: 5 篇笔记
-    details: 基础语法、高级特性、网络与并发编程，附多人聊天室项目代码拆解与运行流程走查。
+    meta: 7 篇笔记
+    details: 基础语法、高级特性、网络与并发编程、NumPy / Pandas 数据分析，附多人聊天室项目代码拆解与运行流程走查。
     link: /python/
     items:
       - title: Python 基础编程
@@ -24,6 +24,10 @@ groups:
         link: /python/advanced
       - title: Python 网络与并发编程
         link: /python/network-concurrency
+      - title: NumPy 知识总结
+        link: /python/numpy
+      - title: Pandas 知识总结
+        link: /python/pandas
       - title: 聊天室项目代码拆解
         link: /python/chatroom-code
       - title: 聊天室运行流程走查
@@ -43,15 +47,11 @@ groups:
   - key: bigdata
     icon: 📊
     color: '#c08a2e'
-    title: 大数据与数据分析
-    meta: 2 篇笔记
-    details: NumPy 数组与矩阵运算、Pandas 结构化数据处理，大数据与机器学习方向的入门基石。
+    title: 大数据
+    meta: 整理中
+    details: Hadoop、Hive、Spark、Flink 等大数据笔记整理中；NumPy 与 Pandas 已归入 Python 模块。
     link: /bigdata/
-    items:
-      - title: NumPy 知识总结
-        link: /bigdata/numpy
-      - title: Pandas 知识总结
-        link: /bigdata/pandas
+    pending: true
   - key: java
     icon: ☕
     color: '#8b6bd0'

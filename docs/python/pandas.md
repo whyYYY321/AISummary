@@ -1,6 +1,6 @@
 # Pandas 知识总结 - 2026-12-02
 
-> 关联：[NumPy 知识总结](/bigdata/numpy)、[Python 基础编程知识总结](/python/basic)
+> 关联：[NumPy 知识总结](/python/numpy)、[Python 基础编程知识总结](/python/basic)
 > 素材：课件《第2章-数据分析-Pandas》（杨淑娟）与工作区 21 个编号实操文件
 
 ---

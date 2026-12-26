@@ -37,14 +37,7 @@ export default withMermaid(defineConfig({
           { text: 'Docker & K8s 速查笔记', link: '/ops/docker-k8s-ref' }
         ]
       },
-      {
-        text: '大数据',
-        items: [
-          { text: '模块首页', link: '/bigdata/' },
-          { text: 'NumPy 知识总结', link: '/bigdata/numpy' },
-          { text: 'Pandas 知识总结', link: '/bigdata/pandas' }
-        ]
-      },
+      { text: '大数据', link: '/bigdata/' },
       {
         text: 'AI',
         items: [
@@ -80,6 +73,13 @@ export default withMermaid(defineConfig({
             { text: '项目代码拆解分析', link: '/python/chatroom-code' },
             { text: '项目运行流程走查', link: '/python/chatroom-flow' }
           ]
+        },
+        {
+          text: '数据分析基础库',
+          items: [
+            { text: 'NumPy 知识总结', link: '/python/numpy' },
+            { text: 'Pandas 知识总结', link: '/python/pandas' }
+          ]
         }
       ],
       '/ops/': [
@@ -97,15 +97,8 @@ export default withMermaid(defineConfig({
       ],
       '/bigdata/': [
         {
-          text: '大数据与数据分析',
+          text: '大数据',
           link: '/bigdata/'
-        },
-        {
-          text: '数据分析基础库',
-          items: [
-            { text: 'NumPy 知识总结', link: '/bigdata/numpy' },
-            { text: 'Pandas 知识总结', link: '/bigdata/pandas' }
-          ]
         }
       ],
       '/java/': [
