@@ -74,16 +74,6 @@ groups:
     details: 阶段一 ZooKeeper、Hadoop（HDFS / MapReduce / YARN）、Hive 数仓、Scala 与 Spark（Core / SQL / 优化）；阶段二数仓维度建模、Flume & DataX、Presto、DolphinScheduler 与 Redis，附 84 道面试真题。
     link: /bigdata/
     items:
-      - title: 数仓维度建模理论知识总结
-        link: /bigdata/warehouse-modeling
-      - title: Flume & DataX 知识总结
-        link: /bigdata/flume-datax
-      - title: Presto 知识总结
-        link: /bigdata/presto
-      - title: DolphinScheduler 知识总结
-        link: /bigdata/dolphinscheduler
-      - title: Redis 知识总结
-        link: /bigdata/redis
       - title: ZooKeeper 知识总结
         link: /bigdata/zookeeper
       - title: HDFS 知识总结
@@ -100,6 +90,16 @@ groups:
         link: /bigdata/spark-sql
       - title: Spark 优化
         link: /bigdata/spark-optimize
+      - title: 数仓维度建模理论知识总结
+        link: /bigdata/warehouse-modeling
+      - title: Flume & DataX 知识总结
+        link: /bigdata/flume-datax
+      - title: Presto 知识总结
+        link: /bigdata/presto
+      - title: DolphinScheduler 知识总结
+        link: /bigdata/dolphinscheduler
+      - title: Redis 知识总结
+        link: /bigdata/redis
       - title: 大数据阶段二面试真题（37 题）
         link: /bigdata/interview-stage2
       - title: 大数据阶段一面试真题（47 题）

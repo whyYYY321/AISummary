@@ -7,68 +7,9 @@
 
 > 前置的 Linux 命令与 Shell 脚本已归入[运维与云原生](/ops/)模块：[Linux 命令分类总结](/ops/linux) · [Linux 命令速查表](/ops/linux-ref) · [Shell 脚本编程知识总结](/ops/shell) · [Linux & Shell 面试真题](/ops/linux-interview)。
 
-## 阶段二：数仓与工具链
+## Hadoop 生态与 Spark
 
-阶段目标：数据仓库建设方法论 —— 数据处理方式（OLTP / OLAP）→ 数仓概念与演变 → 数据建模与范式 → 维度建模（维度表 / 事实表 / 拉链表）→ 数据组织（星型 / 雪花 / 星座）→ 数仓分层（ODS / CDM / ADS）→ ETL 全流程 → 采集与同步工具（Flume / DataX）→ 查询引擎（Presto）→ 工作流调度（DolphinScheduler）→ 缓存与内存存储（Redis）。
-
-### 阶段二学习路径
-
-```mermaid
-graph LR
-    A["数仓建模理论<br/>OLTP vs OLAP / 范式<br/>维度表·事实表·拉链表"] --> B["数据组织<br/>星型 / 雪花 / 星座"]
-    B --> C["数仓分层<br/>ODS → CDM(DWD/DWS/DIM) → ADS"]
-    C --> D["指标与 ETL<br/>总线矩阵 / 指标体系<br/>抽取→清洗→转换→加载→监控"]
-    D --> E["采集与同步<br/>Flume 日志采集<br/>DataX 离线同步"]
-    E --> F["交互式查询<br/>Presto<br/>不存数据 / 多源接入 / 内存 OLAP"]
-    E --> G["工作流调度<br/>DolphinScheduler<br/>DAG 编排 / 依赖与定时 / 监控"]
-    F --> H["缓存与高可用<br/>Redis<br/>缓存三问题 / RDB·AOF / 主从·哨兵 / Slot 集群"]
-    G --> H
-    style A fill:#e3f2fd,stroke:#1e88e5,color:#1f2937
-    style B fill:#e8f5e9,stroke:#43a047,color:#1f2937
-    style C fill:#fff3e0,stroke:#ff9800,color:#1f2937
-    style D fill:#bbdefb,stroke:#1565c0,color:#1f2937
-    style E fill:#e0f7fa,stroke:#00acc1,color:#1f2937
-    style F fill:#f3e5f5,stroke:#6a1b9a,color:#1f2937
-    style G fill:#e1f5fe,stroke:#0288d1,color:#1f2937
-    style H fill:#ffebee,stroke:#e53935,color:#1f2937
-```
-
-### 阶段二笔记目录
-
-#### 数仓与建模
-
-| 篇目 | 核心内容 | 入口 |
-| --- | --- | --- |
-| 数仓维度建模理论知识总结 | OLTP vs OLAP、数仓四大特征、范式与逆范式、维度表 / 事实表设计原则、拉链表、星型 / 雪花 / 星座、ODS–CDM–ADS 分层、指标体系、ETL 全流程、易错与辨析 | [开始阅读](./warehouse-modeling.md) |
-
-#### 数据采集与同步
-
-| 篇目 | 核心内容 | 入口 |
-| --- | --- | --- |
-| Flume & DataX 知识总结 | Flume Agent 架构与事务、Source / Sink / 拦截器配置、互连 / 故障转移 / 负载均衡；DataX Reader–Writer 框架、Job → Task → TaskGroup、作业配置与调优、易错辨析 | [开始阅读](./flume-datax.md) |
-
-#### 查询引擎与调度
-
-| 篇目 | 核心内容 | 入口 |
-| --- | --- | --- |
-| Presto 知识总结 | OLAP 定位与不存储特性、与 MySQL / Hive / MR 对比、Coordinator / Worker / Catalog / Connector 七大组件、SQL 执行四阶段、环境搭建与使用规则、易错辨析 | [开始阅读](./presto.md) |
-| DolphinScheduler 知识总结 | 可视化 DAG 调度定位、MasterServer / WorkerServer / ZooKeeper / Task Queue / Alert 架构、安装与启停、工作流与数据源管理、易错辨析 | [开始阅读](./dolphinscheduler.md) |
-
-#### 缓存与高可用
-
-| 篇目 | 核心内容 | 入口 |
-| --- | --- | --- |
-| Redis 知识总结 | 缓存雪崩 / 击穿 / 穿透 / 一致性、五大数据类型命令、事务、RDB / AOF、主从复制、哨兵机制、一致性 Hash、Slot 槽集群、高可用四件套、易错辨析 | [开始阅读](./redis.md) |
-
-#### 阶段二面试真题
-
-| 篇目 | 核心内容 | 入口 |
-| --- | --- | --- |
-| 大数据阶段二面试真题 | 数仓分层与建模、Flume / DataX、Spark ETL、JSON 入仓、Cube、漏斗 / 归因 / 路径分析、DAU 表设计、项目架构，共 37 题 | [开始阅读](./interview-stage2.md) |
-
-## 阶段一：Hadoop 生态与 Spark
-
-### 阶段一学习路径
+### 学习路径
 
 ```mermaid
 graph LR
@@ -102,7 +43,7 @@ graph LR
 
 > 图例：A、B 位于[运维模块](/ops/)（Linux / Shell），其余为本模块专题。
 
-### 阶段一笔记目录
+### 笔记目录
 
 #### 分布式协调
 
@@ -143,13 +84,72 @@ graph LR
 | Spark SQL | Spark SQL 与 Shark、RDD / DataFrame / Dataset、Catalyst 执行流程、DSL、UDF / UDAF / UDTF、Hive 集成 | [开始阅读](./spark-sql.md) |
 | Spark 优化 | 资源规划、EXPLAIN 执行计划、Join 四策略、RBO / CBO、AQE / DPP / Hint、数据倾斜、Shuffle 与代码优化 | [开始阅读](./spark-optimize.md) |
 
-#### 阶段一面试真题
+#### 面试真题
 
 | 篇目 | 核心内容 | 入口 |
 | --- | --- | --- |
 | 大数据阶段一面试真题 | ZooKeeper 6 题 + Hadoop 8 题 + Hive 13 题 + Scala 2 题 + Spark 18 题，共 47 题，附易错点与知识点辨析 | [开始阅读](./interview.md) |
 
-## 学习路径
+## 数仓与工具链
+
+阶段目标：数据仓库建设方法论 —— 数据处理方式（OLTP / OLAP）→ 数仓概念与演变 → 数据建模与范式 → 维度建模（维度表 / 事实表 / 拉链表）→ 数据组织（星型 / 雪花 / 星座）→ 数仓分层（ODS / CDM / ADS）→ ETL 全流程 → 采集与同步工具（Flume / DataX）→ 查询引擎（Presto）→ 工作流调度（DolphinScheduler）→ 缓存与内存存储（Redis）。
+
+### 学习路径
+
+```mermaid
+graph LR
+    A["数仓建模理论<br/>OLTP vs OLAP / 范式<br/>维度表·事实表·拉链表"] --> B["数据组织<br/>星型 / 雪花 / 星座"]
+    B --> C["数仓分层<br/>ODS → CDM(DWD/DWS/DIM) → ADS"]
+    C --> D["指标与 ETL<br/>总线矩阵 / 指标体系<br/>抽取→清洗→转换→加载→监控"]
+    D --> E["采集与同步<br/>Flume 日志采集<br/>DataX 离线同步"]
+    E --> F["交互式查询<br/>Presto<br/>不存数据 / 多源接入 / 内存 OLAP"]
+    E --> G["工作流调度<br/>DolphinScheduler<br/>DAG 编排 / 依赖与定时 / 监控"]
+    F --> H["缓存与高可用<br/>Redis<br/>缓存三问题 / RDB·AOF / 主从·哨兵 / Slot 集群"]
+    G --> H
+    style A fill:#e3f2fd,stroke:#1e88e5,color:#1f2937
+    style B fill:#e8f5e9,stroke:#43a047,color:#1f2937
+    style C fill:#fff3e0,stroke:#ff9800,color:#1f2937
+    style D fill:#bbdefb,stroke:#1565c0,color:#1f2937
+    style E fill:#e0f7fa,stroke:#00acc1,color:#1f2937
+    style F fill:#f3e5f5,stroke:#6a1b9a,color:#1f2937
+    style G fill:#e1f5fe,stroke:#0288d1,color:#1f2937
+    style H fill:#ffebee,stroke:#e53935,color:#1f2937
+```
+
+### 笔记目录
+
+#### 数仓与建模
+
+| 篇目 | 核心内容 | 入口 |
+| --- | --- | --- |
+| 数仓维度建模理论知识总结 | OLTP vs OLAP、数仓四大特征、范式与逆范式、维度表 / 事实表设计原则、拉链表、星型 / 雪花 / 星座、ODS–CDM–ADS 分层、指标体系、ETL 全流程、易错与辨析 | [开始阅读](./warehouse-modeling.md) |
+
+#### 数据采集与同步
+
+| 篇目 | 核心内容 | 入口 |
+| --- | --- | --- |
+| Flume & DataX 知识总结 | Flume Agent 架构与事务、Source / Sink / 拦截器配置、互连 / 故障转移 / 负载均衡；DataX Reader–Writer 框架、Job → Task → TaskGroup、作业配置与调优、易错辨析 | [开始阅读](./flume-datax.md) |
+
+#### 查询引擎与调度
+
+| 篇目 | 核心内容 | 入口 |
+| --- | --- | --- |
+| Presto 知识总结 | OLAP 定位与不存储特性、与 MySQL / Hive / MR 对比、Coordinator / Worker / Catalog / Connector 七大组件、SQL 执行四阶段、环境搭建与使用规则、易错辨析 | [开始阅读](./presto.md) |
+| DolphinScheduler 知识总结 | 可视化 DAG 调度定位、MasterServer / WorkerServer / ZooKeeper / Task Queue / Alert 架构、安装与启停、工作流与数据源管理、易错辨析 | [开始阅读](./dolphinscheduler.md) |
+
+#### 缓存与高可用
+
+| 篇目 | 核心内容 | 入口 |
+| --- | --- | --- |
+| Redis 知识总结 | 缓存雪崩 / 击穿 / 穿透 / 一致性、五大数据类型命令、事务、RDB / AOF、主从复制、哨兵机制、一致性 Hash、Slot 槽集群、高可用四件套、易错辨析 | [开始阅读](./redis.md) |
+
+#### 面试真题
+
+| 篇目 | 核心内容 | 入口 |
+| --- | --- | --- |
+| 大数据阶段二面试真题 | 数仓分层与建模、Flume / DataX、Spark ETL、JSON 入仓、Cube、漏斗 / 归因 / 路径分析、DAU 表设计、项目架构，共 37 题 | [开始阅读](./interview-stage2.md) |
+
+## 整体学习路径
 
 1. **前置基础**：先在[运维模块](/ops/)掌握 Linux 命令与 Shell 脚本（集群启停、免密、批量执行的基础）。
 2. **分布式协调**：ZooKeeper 的 Paxos / ZAB、节点监听与选主，是 HDFS HA、HiveServer2 HA 与 DolphinScheduler 的共同底座。
