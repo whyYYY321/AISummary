@@ -2,6 +2,10 @@
 
 ## 未发布
 
+- 2026-12-26：新增独立模块《Agent Loop & Loop Engineering》（docs/agent-loop/index.md）：按标题层级重新编排为单 H1 + 5 章 H2 + 小节 H3/H4，6 张配图本地化至 docs/public/agent-loop/images，导航、侧边栏与首页加入入口。影响范围为 docs/agent-loop、站点导航与首页。
+
+- 2026-12-26：替换《基于 Harness Engineering 架构的企业实战项目》（docs/openclaw/harness-project.md）为本地导出版：修正标题层级为单 H1 + 第一~第五 H2，24 张飞书外链图片全部改为 docs/public/openclaw/images 本地图片。影响范围为 docs/openclaw/harness-project.md 与 docs/public/openclaw/images。
+
 - 2026-12-25：文档左侧「本页目录」改为可折叠标题树（theme/TocTree.vue、TocItem.vue、Layout.vue）：按 H1~H6 层级嵌套显示全部标题，带展开/折叠箭头与层级引导线，滚动时自动高亮并展开当前章节，标题单行省略悬停显示全文；目录栏加宽至 240px，替换 VitePress 默认平面目录。影响范围为全站文档页目录与主题样式。
 
 - 2026-12-25：修正《OpenClaw 企业实战》文档标题层级：仅保留文档标题为一级标题，第一章至第十章降为二级标题，小节顺次下移一级并补正「第八章」章节名，章节标题现可正常显示在本页目录中。影响范围为 docs/openclaw/index.md。

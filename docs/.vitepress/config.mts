@@ -26,6 +26,7 @@ export default withMermaid(defineConfig({
           { text: '携程助手项目', link: '/ctrip/' },
           { text: 'RAG', link: '/rag/' },
           { text: 'OpenClaw 企业实战', link: '/openclaw/' },
+          { text: 'Agent Loop & Loop Engineering', link: '/agent-loop/' },
           { text: '面试考核题库', link: '/interview/' }
         ]
       }
@@ -118,6 +119,12 @@ export default withMermaid(defineConfig({
           items: [
             { text: '基于 Harness Engineering 架构的企业实战项目', link: '/openclaw/harness-project' }
           ]
+        }
+      ],
+      '/agent-loop/': [
+        {
+          text: 'Agent Loop & Loop Engineering',
+          link: '/agent-loop/'
         }
       ],
       '/interview/': [

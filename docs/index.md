@@ -30,6 +30,10 @@ features:
     title: OpenClaw 企业实战
     details: 从 Agent 概念到 OpenClaw：DeepAgents、文件后端、SubAgent、沙箱、上下文工程与 ERP 智能采购助手实战。
     link: /openclaw/
+  - icon: 🔁
+    title: Agent Loop & Loop Engineering
+    details: Agent Loop 核心机制、Loop Engineering 演进脉络、五大构建块与记忆层、设计要素与风险，以及两个完整案例。
+    link: /agent-loop/
   - icon: 📝
     title: 面试考核题库
     details: 第二阶段模拟考核 86 道去重题目深度解析与面试参考答案，覆盖 7 大模块。

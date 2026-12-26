@@ -1,20 +1,16 @@
-# 基于 Harness Engineering 架构的企业实战项目
+# 基于Harness Engineering架构的企业实战项目
 
 **讲师：肖斌**
 
-![Image](https://internal-api-drive-stream.feishu.cn/space/api/box/stream/download/authcode/?code=MWFmMTQ5MmFlNjdkM2ZmMDNkZWE2ODk0NGQ3ZjQ2ZTFfNmFjMWY2MDhjMTEzNTJkMGUwM2E0MzljZDk3ZWYxYTdfSUQ6NzYzOTI2MjgxNTY0NzY5Nzg5NF8xNzgwODk5NzI4OjE3ODA5ODYxMjhfVjM)
-
 ## 第一、项目总体介绍
 
-基于 Java-ERP 系统的智能采购助手——Agent 项目
+基于Java\-ERP系统的智能采购助手——Agent项目
 
 ### 1、项目外部依赖全景图
 
-![Image](https://internal-api-drive-stream.feishu.cn/space/api/box/stream/download/authcode/?code=ZDQxZTA3OWViYjY1Y2ZmZGM0NTIxMTlmYzA3MmY1NDlfMThiZDk5Y2Y4OGRkOGQzNjBlOGZkMzQwMmYwZWI0YTFfSUQ6NzY0MzgyODk5OTYyMTY3NjIyM18xNzgwODk5NzI4OjE3ODA5ODYxMjhfVjM)
+![image-8.png](/openclaw/images/image-8.png)
 
 ### 2、Agent核心代码架构
-
-![Image](https://internal-api-drive-stream.feishu.cn/space/api/box/stream/download/authcode/?code=NDNhZTc1NjgzMzZmYWMxMjU0Y2VkOTgzZGM2YThiZDJfMjM1NGYwY2UzZTQxZGIxMzQzZGE3NmY3OWMyNzIzYjBfSUQ6NzY0NzA1MDMxOTgyMjE5NTY5OV8xNzgwODk5NzI4OjE3ODA5ODYxMjhfVjM)
 
 ```text
 src/
@@ -100,44 +96,47 @@ src/
 
 ## 第二、项目中具体Harness架构的实现
 
-![Image](https://internal-api-drive-stream.feishu.cn/space/api/box/stream/download/authcode/?code=ZDI3NDdiZWE4NTQ0OTg2Y2EzNTk2N2JiOWMwZDJkNmRfNDIyZTJkYzNhY2RjOTI1ZjkxYzI2ZmIyNTFlNTQ2Y2FfSUQ6NzY0NzA2NjEwOTgzNDkyMzI1OF8xNzgwODk5NzI4OjE3ODA5ODYxMjhfVjM)
+### 1、什么是 Harness Engineering？ 
 
-### 1、什么是 Harness Engineering？
+• **`Prompt Engineering`**（2022\-2024 主流）主要优化单次交互的质量，重点是 “一句提示词该怎么写，模型才更容易给出想要的结果”
 
-- **`Prompt Engineering`**（2022-2024 主流）主要优化单次交互的质量，重点是 “一句提示词该怎么写，模型才更容易给出想要的结果”
-- **`Context Engineering`**（2025 年 2 月后兴起）则动态构建知识、记忆、RAG，解决 “模型看什么” 的问题，减少幻觉、提高检索命中率
-- **`Harness Engineering`**（当前阶段）重点构建整个运行环境，解决 “模型怎么把长链路任务稳定做完” 的系统级问题。
+• **`Context Engineering`**（2025 年2月后兴起）则动态构建知识、记忆、RAG，解决 “模型看什么” 的问题，减少幻觉、提高检索命中率
 
-![Image](https://internal-api-drive-stream.feishu.cn/space/api/box/stream/download/authcode/?code=YzQ5NTc0MmRhM2Q3ZDQ5ZGZlYTdlNTU5ZjQ5NGE3ZGVfOTU0NTBkMTNiZDk3NTJkNmM2YmZhYWQ2MWJlNjJkYjlfSUQ6NzYzOTI2NDIxNDM3NjQ2NzY3M18xNzgwODk5NzI4OjE3ODA5ODYxMjhfVjM)
+• **`Harness Engineering`**（当前阶段）重点构建整个运行环境，解决 “模型怎么把长链路任务稳定做完” 的系统级问题。
+
+![image-4.png](/openclaw/images/image-4.png)
 
 **Harness Engineering** 是当前 AI Agent 开发领域的一个核心范式转变。它不再仅仅关注如何通过提示词（Prompt Engineering）或上下文管理（Context Engineering）来“优化模型输出”，而是聚焦于**构建包裹在模型之外的一整套系统化基础设施**，旨在将大语言模型（LLM）那种“不稳定、非确定性”的智能，转化为能够**稳定、可靠、长时间执行复杂任务**的工作引擎。
 
-- **核心定义**：Harness（马具/缰绳）指的是除了模型本身之外的所有东西——工具、记忆、规划、安全护栏、执行循环、状态管理等。LangChain 团队将其精炼为公式：**Agent = Model + Harness**。模型提供“思考”能力，而 Harness 负责“让它真的能干活，而且别出大事”。
+- **核心定义**：Harness（马具/缰绳）指的是除了模型本身之外的所有东西——工具、记忆、规划、安全护栏、执行循环、状态管理等。LangChain 团队将其精炼为公式：**Agent = Model \+ Harness**。模型提供“思考”能力，而 Harness 负责“让它真的能干活，而且别出大事”。
+
 - **解决的问题**：传统 Agent 在应对长周期、多步骤的复杂任务时，常面临上下文窗口爆炸、状态丢失、工具调用混乱、缺乏规划、无法从失败中恢复等工程难题。Harness Engineering 正是为了解决这些“工程上的‘稳’的问题”而生的。
 
-一个完整的 **Agent Harness 由几个相互配合的核心能力层构成**，它们共同决定了 Agent 的行为和性能：
+一个完整的**Agent Harness由几个相互配合的核心能力层构成**，它们共同决定了Agent的行为和性能：
 
 - 任务规划：通过内置的任务清单功能，将复杂目标分解为一系列可执行的子任务，并追踪每一步的执行状态。
-- 虚拟文件系统：为 Agent 提供一个内置的虚拟文件管理系统，支持读写、编辑、搜索等操作，使其能像人类开发者一样进行工作。
-- 子 Agent 委派：主 Agent 可以创建专门的“子 Agent”来执行特定任务，实现任务隔离和上下文压缩。
-- 上下文管理：通过文件系统等策略，管理长对话中的 Token 消耗，防止因上下文溢出而导致性能下降。
-- 可插拔中间件：通过一组 Hook 函数，在模型和工具调用的关键节点注入自定义逻辑，实现缓存、重试、日志、PII 检测等增强功能。
-- Skills 技能系统：将提示词、文档、脚本等打包为可复用的标准模块，为 Agent 注入特定领域的知识和能力，并做到自我进化。
-- 持久化记忆：为 Agent 提供短期（对话历史）和长期记忆能力，使其能从历史交互中学习。
 
-![Image](https://internal-api-drive-stream.feishu.cn/space/api/box/stream/download/authcode/?code=M2IyM2UzYTBlMWMyZWQyOWEzN2ZkYjdkMmI2NTlkN2VfMjExMGYxMmY3M2FjYjViN2Q2MDI5Yzg5NjFjOGE3MDRfSUQ6NzY0NzA2ODUyMTUyNTEzNjM2Nl8xNzgwODk5NzI4OjE3ODA5ODYxMjhfVjM)
+- 虚拟文件系统：为Agent提供一个内置的虚拟文件管理系统，支持读写、编辑、搜索等操作，使其能像人类开发者一样进行工作。
 
-### 2、项目中Harness架构的核心能力(一)：长周期复杂任务的Planning能力
+- 子Agent委派：主Agent可以创建专门的“子Agent”来执行特定任务，实现任务隔离和上下文压缩。
 
-提供 `write_todos` 工具，Agent 可维护结构化任务列表（pending/in_progress/completed），持久化在 Agent state 中。
+- 上下文管理：通过文件系统等策略，管理长对话中的Token消耗，防止因上下文溢出而导致性能下降。
+
+- 可插拔中间件：通过一组Hook函数，在模型和工具调用的关键节点注入自定义逻辑，实现缓存、重试、日志、PII检测等增强功能。
+
+- Skills技能系统：将提示词、文档、脚本等打包为可复用的标准模块，为Agent注入特定领域的知识和能力。并做到自我进化。
+
+- 持久化记忆：为Agent提供短期（对话历史）和长期记忆能力，使其能从历史交互中学习。
+
+### 2、项目中Harness架构的核心能力\(一\)：长周期复杂任务的Planning能力
+
+提供 `write_todos` 工具，Agent 可维护结构化任务列表（pending/in\_progress/completed），持久化在 Agent state 中。
 
 **项目实现**：
 
-![Image](https://internal-api-drive-stream.feishu.cn/space/api/box/stream/download/authcode/?code=NGI4YzUxZjg5NDEyMzI0NTA2ODFkMDk0ZmJkYjRlMGJfYWNmNjEyYTRmYmQ4OWZiMzVmOGQyZjIyY2Q4OTY4Y2FfSUQ6NzYzOTI2NjExMjczMTAyNDYwNl8xNzgwODk5NzI4OjE3ODA5ODYxMjhfVjM)
+![image-1.png](/openclaw/images/image-1.png)
 
-### 3、项目中Harness架构的核心能力(二)：安全的和动态路由的文件系统
-
-![Image](https://internal-api-drive-stream.feishu.cn/space/api/box/stream/download/authcode/?code=NWVkNTAyMDEzYjQzZWU3MjllYzgwNTRkODg2MDQzMWRfYmU0YmRkZGJiOTVkYTFjYjIxMzdlZGZmN2Y5ZjM1MTFfSUQ6NzY0NzA4NTQ3OTkwNjY1OTU3Nl8xNzgwODk5NzI4OjE3ODA5ODYxMjhfVjM)
+### 3、项目中Harness架构的核心能力\(二\)：安全的和动态路由的文件系统
 
 **项目实现**：通过 `CompositeBackend` 实现**三层路由文件系统**。
 
@@ -159,15 +158,13 @@ backend = lambda rt: CompositeBackend(
 )
 ```
 
-### 4、项目中Harness架构的核心能力(三)：Subagent的任务委派
-
-![Image](https://internal-api-drive-stream.feishu.cn/space/api/box/stream/download/authcode/?code=NWU3YjdiNjkwOGNmNjExMzQyMzY5NDNmZjE0YWZmM2VfODM3OTVlM2ViNTBmMGFiYmNmNmJiYjFkNzM1NTk0MDNfSUQ6NzY0NzE0Njc3NDA1ODQyMTE3Nl8xNzgwODk5NzI4OjE3ODA5ODYxMjhfVjM)
+### 4、项目中Harness架构的核心能力\(三\)： Subagent的任务委派
 
 主 Agent 拥有 `task` 工具，每次调用创建全新 Agent 实例，独立上下文，执行完返回单个报告。支持并行执行和特殊化配置。
 
-**项目实现**：**Multi-Agent**
+**项目实现**：**  Multi\-Agent**
 
-**子 Agent 配置加载**：`loader.py`
+**子 Agent 配置加载**：loader\.py
 
 ```text
 YAML 配置文件 (configs/*.yaml)
@@ -179,41 +176,35 @@ YAML 配置文件 (configs/*.yaml)
 
 **两个子 Agent 对比**：
 
-**委派模板**（`AGENTS.md:74-121`）：
+**委派模板**（AGENTS\.md:74\-121）：
 
-主 Agent 的 `AGENTS.md` 为每个子 Agent 定义了结构化的 `task` 调用模板，确保 `user_id`/`username`/偏好 正确传递到子 Agent。
+主 Agent 的 `AGENTS.md` 为每个子 Agent 定义了结构化的 `task` 调用模板，确保 user\_id/username/偏好 正确传递到子 Agent。
 
-### 5、项目中Harness架构的核心能力(四)：Context Management — 上下文管理
+### 5、项目中Harness架构的核心能力\(四\)：Context Management — 上下文管理
 
-![Image](https://internal-api-drive-stream.feishu.cn/space/api/box/stream/download/authcode/?code=NDlmOTE4ODcwMWJlNDRkYWYwMGJiMDJjNDgyNGM1NjNfNDNhMTViNGMxNTI2YTgyYjBiMzYwODEyNDhiODQxNDNfSUQ6NzY0NzgxNjA2MTE0ODM4NDI0M18xNzgwODk5NzI4OjE3ODA5ODYxMjhfVjM)
+![image-2.png](/openclaw/images/image-2.png)
 
-四种策略——Input context（启动时加载）、Compression（自动 offload + summarization）、Isolation（子 Agent 隔离）、Long-term memory（跨线程持久化）。
-
-![Image](https://internal-api-drive-stream.feishu.cn/space/api/box/stream/download/authcode/?code=NmM4NmZlOGVmYzY1NjcyNzgzZTE1ZWQzMzk2ZjY3NWNfOTg3ODBlN2I3YzE2MDcwYWUzNDU4YWU0Nzc3Y2VhNmFfSUQ6NzY0NzgxNTg1MjE5NjMzNDc3MF8xNzgwODk5NzI4OjE3ODA5ODYxMjhfVjM)
+四种策略——Input context（启动时加载）、Compression（自动 offload \+ summarization）、Isolation（子 Agent 隔离）、Long\-term memory（跨线程持久化）。
 
 **项目实现**：
 
-#### a. Input Context
+##### a\. Input Context
 
-#### b. Compression
+##### b\. Compression
 
-#### c. Isolation（子 Agent 上下文隔离）
+##### c\. Isolation（子 Agent 上下文隔离）
 
 analyst 执行 5 步分析流程时会产生大量中间结果（MCP 返回的供应商/零部件 JSON、Python 脚本输出、图表生成参数等），全部隔离在子 Agent 自己的上下文窗口中。主 Agent 只收到最终的结构化报告。
 
-#### d. Long-term Memory
+##### d\. Long\-term Memory
 
-![Image](https://internal-api-drive-stream.feishu.cn/space/api/box/stream/download/authcode/?code=NjE2ZTI0NDE3OWExYzk4MzAzMjQxMjI4YzkxNTZlN2FfMGRmY2YzYWNhYTYyYTQxZGZhOWYwNDI2YjE1MWY3OWNfSUQ6NzY0NzgyODI3MjAzNDE1NTQ5Ml8xNzgwODk5NzI4OjE3ODA5ODYxMjhfVjM)
-
-### 6、项目中Harness架构的核心能力(五)：Skills — 渐进式技能系统（自我进化）
+### 6、项目中Harness架构的核心能力\(五\)：Skills — 渐进式技能系统（自我进化）
 
 遵循 Agent Skills 标准，每个技能是含 `SKILL.md` 的目录，支持渐进式披露——启动时只读 frontmatter，需要时再加载完整内容。
 
-![Image](https://internal-api-drive-stream.feishu.cn/space/api/box/stream/download/authcode/?code=ODJmOTM3ZTI4YzgzYjFmZmNhMDBjNzUzYmNlMmQzZWNfNWEzMDQyN2FhYjQwMzhhMTVjMmViMWI3NmY2NzFjYThfSUQ6NzY0NzQ2ODI3ODI3MzQ0NDgyMl8xNzgwODk5NzI4OjE3ODA5ODYxMjhfVjM)
-
 **项目实现**：
 
-#### Skills自我进化（4 阶段）
+##### Skills自我进化（4 阶段）
 
 ```text
 ┌─ 阶段1: 同步到沙箱 ────────────────────────────────┐
@@ -229,7 +220,7 @@ analyst 执行 5 步分析流程时会产生大量中间结果（MCP 返回的�
 └────────────────────────────────────────────────────┘
   │
   ▼
-┌─ 阶段3: 运行时根据需要自动创建/下载 新Skill ───────┐
+┌─ 阶段3: **运行时根据需要自动创建/下载 新Skill**─────────────────────────┐
 │ skill-management 技能                              │
 │ execute("python download_skill.py '{url}'")        │
 │ → 解压到 /skills/main/{skill_name}/               │
@@ -246,7 +237,7 @@ analyst 执行 5 步分析流程时会产生大量中间结果（MCP 返回的�
 └────────────────────────────────────────────────────┘
 ```
 
-#### 基于SkillsSyncMiddleware发现链
+##### 基于SkillsSyncMiddleware发现链
 
 ```text
 yaml system_prompt: "ls /skills/procurement/ 扫描可用技能"
@@ -255,15 +246,13 @@ yaml system_prompt: "ls /skills/procurement/ 扫描可用技能"
   → 按流程激活各技能
 ```
 
-### 7、项目中Harness架构的核心能力(六)：Human-in-the-Loop — 人工介入
+### 7、项目中Harness架构的核心能力\(六\)： Human\-in\-the\-Loop — 人工介入
 
 通过 `interrupt_on` 参数选择性地在工具调用前暂停，等待人工审批或修改。
 
-![Image](https://internal-api-drive-stream.feishu.cn/space/api/box/stream/download/authcode/?code=NjU3OGZiYmM1N2NkYmJmZGU2YzY5MWMzNTBjMzQxNmFfNDg5Yzk2MDBkNjliNTIzZjBlMjJmOWIzYmQ0MDE2OTJfSUQ6NzY0NzgzODg2MTA5Mjk2NTU5NV8xNzgwODk5NzI4OjE3ODA5ODYxMjhfVjM)
-
 **项目实现**：**双层中断体系**。
 
-```text
+```markdown
 用户消息 → 主Agent → procurement-order 子Agent
                          │
                     ┌─────▼──────┐
@@ -294,13 +283,14 @@ yaml system_prompt: "ls /skills/procurement/ 扫描可用技能"
 
 **两层中断互不干扰的原因**：`request_order_info` 不在 `interrupt_on` 列表中，不会被 HITL 中间件拦截。两者是**顺序关系**——先补齐数据，再审批执行。
 
-### 8、项目中Harness架构的核心能力(七)：Memory — 用户偏好记忆管理
+### 8、项目中Harness架构的核心能力\(七\)：Memory — 用户偏好记忆管理
 
-**项目实现**：以用户作用域来管理 Memory
+**项目实现**：以用户作用域来管理Memory
 
-#### 记忆层次
+##### 记忆层次
 
 ```text
+
 ┌─ 用户层（读写，跨会话持久化）──────────────────────┐
 │ /memories/{user_id}/preferences.md                 │
 │ 来源: StoreBackend → MongoDB                      │
@@ -314,7 +304,7 @@ yaml system_prompt: "ls /skills/procurement/ 扫描可用技能"
 └───────────────────────────────────────────────────┘
 ```
 
-#### 记忆更新流程
+##### 记忆更新流程
 
 ```text
 【手动路径】用户说"以后都用饼图"
@@ -328,23 +318,21 @@ yaml system_prompt: "ls /skills/procurement/ 扫描可用技能"
   → 跨会话保留
 ```
 
-### 9、项目的最大安全问题：基于OpenSandbox来解决
+### 9、项目的最大安全问题： 基于OpenSandbox来解决
 
 OpenSandbox 就是这个项目的**唯一安全边界**。所有 Agent 行为——运行 Python 脚本、执行 Shell 命令、读写文件、下载，新建技能（skill）、爬取网页——全部发生在这个容器内部。**OpenSandbox 的配置决定了这道墙有多厚。**
 
-![Image](https://internal-api-drive-stream.feishu.cn/space/api/box/stream/download/authcode/?code=NWM1YTk0OGEyMzk5MTNiOTg1OWM3YjZmYzg0OGYxMGNfZjQ5OTg5MGUwZGM0NmQ0NTg0ODVlMGZmNjA5ZDBlNGRfSUQ6NzY0NzQ1NjI0NzM4NTc3MDk1MF8xNzgwODk5NzI4OjE3ODA5ODYxMjhfVjM)
-
 #### 综合风险评估
 
-**OpenSandbox 在这里扮演的角色**：它是最后的兜底线。即使 Skills 全部失守——恶意技能被下载、解压、恶意代码、文件操作——第 5 阶段执行时，恶意代码仍然被关在容器里。**容器的网络策略决定了恶意代码能造成多大的外部影响。**
+**OpenSandbox 在这里扮演的角色**：它是最后的兜底线。即使Skills全部失守——恶意技能被下载、解压、恶意代码、文件操作——第 5 阶段执行时，恶意代码仍然被关在容器里。**容器的网络策略决定了恶意代码能造成多大的外部影响。**
 
 #### Sandbox 做边界定义：墙内 vs 墙外
 
 ```text
 ┌──────────────────────────────────────────────────────┐
-│                    宿主机 (Windows)                   │
+│                    宿主机 (Windows)                    │
 │                                                      │
-│     FastAPI（Agent服务器）   MongoDB   MCP Server     │
+│     FastAPI（Agent服务器）   MongoDB   MCP Server               │
 │                                                      │
 │  ┌────────────────────────────────────────────────┐  │
 │  │          OpenSandbox 容器 (Linux)               │  │
@@ -352,7 +340,7 @@ OpenSandbox 就是这个项目的**唯一安全边界**。所有 Agent 行为—
 │  │   /skills/        /data/       /analysis/      │  │
 │  │   /memories/      /AGENTS.md   /workspace/     │  │
 │  │                                                │  │
-│  │   Python，Go，Java，Nodejs 环境                 │  │
+│  │   Python，Go，Java，Nodejs 环境                              │  │
 │  │   execute("任意命令") → 在这里运行               │  │
 │  │   web-scraper → 从这里发出 HTTP 请求            │  │
 │  │   技能脚本 → 在这里被调用                        │  │
@@ -369,12 +357,10 @@ OpenSandbox 就是这个项目的**唯一安全边界**。所有 Agent 行为—
 
 ### 1、用户作用域的沙箱隔离和沙箱预热机制
 
-![Image](https://internal-api-drive-stream.feishu.cn/space/api/box/stream/download/authcode/?code=OTJjNDYwZDAzNzIzMmJkNWU2ZTBkMDc4NWVkZmRhOGVfZjExYmY5NGEwODNhOGJjM2VhYmUyMDE4NzI5NGJlNjZfSUQ6NzY0NzQ1NjE2NDI1MDI0MjI2NV8xNzgwODk5NzI4OjE3ODA5ODYxMjhfVjM)
-
 #### 一、沙箱容器组件的层次关系
 
 ```text
-                    ┌──────────────────────────────────────────┐
+┌──────────────────────────────────────────┐
                     │        SandboxHealthMiddleware           │  ← 健康哨兵（Middleware）
                     │    ping 沙箱 → 不可达 → 触发重建          │
                     └──────────────┬───────────────────────────┘
@@ -402,43 +388,39 @@ OpenSandbox 就是这个项目的**唯一安全边界**。所有 Agent 行为—
 
 **其他沙箱的提供商：**
 
-![Image](https://internal-api-drive-stream.feishu.cn/space/api/box/stream/download/authcode/?code=OGRiNmFlMGVlNDQxMTRmMjlkNzcwNDI0YmEzZjUxMjlfNDlmMDAzZDM2MDc1OGRlNTExOGE5YTEwZDZmZTkzMzNfSUQ6NzY0NzQ1NjE4ODY1Mjk0ODQyOF8xNzgwODk5NzI4OjE3ODA5ODYxMjhfVjM)
-
 #### 二、本项目中沙箱核心流程
 
-##### 2.1 沙箱创建链路
+##### 2\.1 沙箱创建链路
 
-![Image](https://internal-api-drive-stream.feishu.cn/space/api/box/stream/download/authcode/?code=NzBkY2MxZmUwNGM4MWNiYzJiYzE3OWFhMWJkNGUwMDVfZjBlNmUwYjM2YjA3ZTM3NWJiNjZkOTkwYjdhMjEyZmZfSUQ6NzY0MzczOTU2ODA0NzQ0Mjg4NF8xNzgwODk5NzI4OjE3ODA5ODYxMjhfVjM)
+![diagram-flowchart.png](/openclaw/images/diagram-flowchart.png)
 
-##### 2.2 命令执行链路（正常路径）
+##### 2\.2 命令执行链路（正常路径）
 
-![Image](https://internal-api-drive-stream.feishu.cn/space/api/box/stream/download/authcode/?code=ZDEwOTdkOThlOTVkMTk2ZTdmNzA4ZTJjMzlhYTNkZTdfZGJiZjAyYzlkYWUwMjY0YjA1YWY2ZDYwNjUwZDNmNmVfSUQ6NzY0Mzc0MDIwMzcwMjM3MzMzNV8xNzgwODk5NzI4OjE3ODA5ODYxMjhfVjM)
+![diagram-flowchart-1.png](/openclaw/images/diagram-flowchart-1.png)
 
-##### 2.3 沙箱故障 → 热替换恢复链路
+##### 2\.3 沙箱故障 → 热替换恢复链路
 
-![Image](https://internal-api-drive-stream.feishu.cn/space/api/box/stream/download/authcode/?code=YjE1YTMwM2M5NmZlODI1OWE4M2MxMWZlZGRmZjVjYmZfNmRhYjg0NTE5YTc2ZjBlMTVhMGRjMjVmYmE1NDJjMjNfSUQ6NzY0Mzc0MDc1OTU3Mzg1OTI4MV8xNzgwODk5NzI4OjE3ODA5ODYxMjhfVjM)
+![diagram-flowchart-2.png](/openclaw/images/diagram-flowchart-2.png)
 
-##### 2.4 预热-认领-补充 时序图
+##### 2\.4 预热\-认领\-补充 时序图
 
-![Image](https://internal-api-drive-stream.feishu.cn/space/api/box/stream/download/authcode/?code=NzZlNjQyNjQ4NzU2NzgyYzU1Y2Q2ZWEwNDJlN2IzZGJfNzQ0NjJjOGY3MjQwY2VmZjZmOTRiYTVlYzI5NmRjOTZfSUQ6NzY0Mzc0NzM4NzI5OTcxMTkzMV8xNzgwODk5NzI4OjE3ODA5ODYxMjhfVjM)
+![diagram-sequence.png](/openclaw/images/diagram-sequence.png)
 
-##### 2.5 用户作用域沙箱隔离模型
+##### 2\.5 用户作用域沙箱隔离模型
 
-![Image](https://internal-api-drive-stream.feishu.cn/space/api/box/stream/download/authcode/?code=NjdmOTUwMTliNGJmYTQzNzQzYjM4Nzk2ZjQ5OWM4MzdfNTY1YmEwNDhkMjcyMjIwNjkzMDU1OTcwNGE5OTg1OWJfSUQ6NzY0Mzc0NzIwOTEyMDU1MDEwOV8xNzgwODk5NzI4OjE3ODA5ODYxMjhfVjM)
+![image-3.png](/openclaw/images/image-3.png)
 
-##### 2.6 总结：五组件分工
+##### 2\.6 总结：五组件分工
 
 ### 2、中间件矩阵：故障全场景覆盖
 
-![Image](https://internal-api-drive-stream.feishu.cn/space/api/box/stream/download/authcode/?code=ODc2YjQwM2FhNjczMjk3Njc1ZmJjMDg1ZTBiZWE3ZmRfZmY5YzMzY2NmYWNjNGEzMmY5MTdjZjgxZGE1Zjk5YWVfSUQ6NzY0ODE4OTg5NzIxMTY2MTMwMF8xNzgwODk5NzI4OjE3ODA5ODYxMjhfVjM)
+#### 一、 中间件总览表
 
-#### 一、中间件总览表
-
-**用户自定义 + 框架内置 + Agent自动添加**
+**用户自定义 \+  框架内置 \+  Agent自动添加**
 
 ```text
 ┌────────────────────────────────────────────────────────────────────┐
-│                    create_deep_agent() Agent自动添加                │
+│                    create_deep_agent() Agent自动自动添加                       │
 │                                                                     │
 │  TodoListMiddleware  → write_todos 任务管理工具                       │
 │  MemoryMiddleware    → AGENTS.md 注入到 system prompt                │
@@ -450,7 +432,7 @@ OpenSandbox 就是这个项目的**唯一安全边界**。所有 Agent 行为—
 │  PatchToolCallsMiddleware → 孤儿 tool_call 修复                       │
 │                                                                     │
 ├────────────────────────────────────────────────────────────────────┤
-│              用户 main_middleware 列表（每次请求注入）                │
+│              用户 main_middleware 列表（每次请求注入）                   │
 │                                                                     │
 │  1. SandboxHealthMiddleware       ← 🆕 自定义                        │
 │  2. ContextInjectionMiddleware    ← 🆕 自定义                        │
@@ -468,47 +450,41 @@ OpenSandbox 就是这个项目的**唯一安全边界**。所有 Agent 行为—
 
 ---
 
-总结：9 个中间件形成 **"健康守护 → 上下文注入 → 技能同步 → 摘要压缩 → 记忆更新 → 熔断保护 → 调用限制"** 的完整生命周期管线。其中 #1 和 #7 协作形成沙箱两级防护，#3 和 #4 互补形成技能双通道，#5 和框架内置摘要形成被动/主动两层压缩。
+总结：9 个中间件形成 **"健康守护 → 上下文注入 → 技能同步 → 摘要压缩 → 记忆更新 → 熔断保护 → 调用限制"** 的完整生命周期管线。其中 \#1 和 \#7 协作形成沙箱两级防护，\#3 和 \#4 互补形成技能双通道，\#5 和框架内置摘要形成被动/主动两层压缩。
 
 ### 3、用户偏好内容的长期记忆机制
 
-![Image](https://internal-api-drive-stream.feishu.cn/space/api/box/stream/download/authcode/?code=NmRjNTBmZjhlOGQyMTNlM2UxMGVjOWM2ZWEzOGMyNjFfYzliOGRlZWY0OTQ2ZjlhZjJkYTdiMWQ3OTlhYTAzM2VfSUQ6NzY0NzgyODMwNzIyMDI4NjQxMl8xNzgwODk5NzI4OjE3ODA5ODYxMjhfVjM)
+#### 一、用户偏好记忆文件：preferences\.md 的生命周期
 
-#### 一、用户偏好记忆文件：preferences.md 的生命周期
-
-![Image](https://internal-api-drive-stream.feishu.cn/space/api/box/stream/download/authcode/?code=MGY1MDU2YzczMmIyZTA4ZGFhZGI0YmEzMWE5ZmM3NWJfM2QwNzljYjczZmE0ZWMxOTdhNWQ4ZTNmMWNiMTIwOWNfSUQ6NzY0Mzc4OTY5NDkxNjE4NTI3OV8xNzgwODk5NzI4OjE3ODA5ODYxMjhfVjM)
+![image-7.png](/openclaw/images/image-7.png)
 
 #### 二、用户偏好记忆文件的整体流程
 
-![Image](https://internal-api-drive-stream.feishu.cn/space/api/box/stream/download/authcode/?code=N2I0ZmRjYjA2MGRjOWE4NjUyNDllYWU2OGZlYWI0MTNfN2Y3ZmI3M2FlYmMyNjlmN2JmYjM5ZGFiYjJmYjUzZWFfSUQ6NzY0Mzc4NzEwNjgzNTI4Njk2OF8xNzgwODk5NzI4OjE3ODA5ODYxMjhfVjM)
+![image-9.png](/openclaw/images/image-9.png)
 
 #### 三、用户偏好内容的更新机制
 
-![Image](https://internal-api-drive-stream.feishu.cn/space/api/box/stream/download/authcode/?code=NmZkNDA2YTQwMDEzNGJkMDg5MWZmMmQxYjcxZjc1MjBfMDQxNWEwMDc4NDJkMDU5YTliMjhiMWE3YmZmNzcyMGNfSUQ6NzY0Mzc4OTkwMjg4Njc1MTE2OF8xNzgwODk5NzI4OjE3ODA5ODYxMjhfVjM)
+![diagram-flowchart-4.png](/openclaw/images/diagram-flowchart-4.png)
 
 ### 4、Skills的进化管理机制
-
-![Image](https://internal-api-drive-stream.feishu.cn/space/api/box/stream/download/authcode/?code=ZTg0ZjQ0MTU5ODUxMmQwMmZlNTg1NjIwYTc5M2I5OGRfZjg2YWE1NDkwNGNlNWY2NWM2MDk2OGFlZTczNDczN2FfSUQ6NzY0NzQ3NzAzMDUyMjY1MzkzMV8xNzgwODk5NzI4OjE3ODA5ODYxMjhfVjM)
 
 #### 一、相关组件
 
 #### 二、Skills的总体流程
 
-![Image](https://internal-api-drive-stream.feishu.cn/space/api/box/stream/download/authcode/?code=NTFjY2JhZmEyYjc4NDczNjQ1ZTIwYzhhYmJmMjUxOTVfN2Y4NGM1MmE5YTdlNDE5YTRhMGYzODM2NWIwOWQwZmVfSUQ6NzY0MzgxNDg2NDU1NzA2NzQ1NV8xNzgwODk5NzI4OjE3ODA5ODYxMjhfVjM)
+![Mermaid.jpg](/openclaw/images/Mermaid.jpg)
 
 #### 三、Skills的渐进式披露机制
 
-![Image](https://internal-api-drive-stream.feishu.cn/space/api/box/stream/download/authcode/?code=NDlhNmE4ZWM3MWZiYjg0Mzk5MzBkMzk3ZWFiNWJhMzBfNDA5NmFlMjEyNGI5ZDc3MWQ3YjAxYmY1ZjczMmUzZThfSUQ6NzY0MzgxNTg5ODY2Njc5ODAyMF8xNzgwODk5NzI4OjE3ODA5ODYxMjhfVjM)
+![diagram-flowchart-6.png](/openclaw/images/diagram-flowchart-6.png)
 
 #### 四、Skills的自我进化机制（自动下载，自动创建，自动分配）
 
-![Image](https://internal-api-drive-stream.feishu.cn/space/api/box/stream/download/authcode/?code=YTg4ZTdlNTE2YTU1MGY2ZTdlMzU4OTBjMzZmYjY4MjZfMDY2MmE0YzBmM2U0YmMwMjIxYzAzZWNjYjcwNmYyYzZfSUQ6NzY0MzgxNzQ4MzM3NTk3MTUwOF8xNzgwODk5NzI4OjE3ODA5ODYxMjhfVjM)
+![image.png](/openclaw/images/image.png)
 
-![Image](https://internal-api-drive-stream.feishu.cn/space/api/box/stream/download/authcode/?code=NzM2ZmI0M2RiNWFjZDAyZTUxNDAxOWJiM2JjOWNiNzRfNjBlZmRjOWJjMWMwNzNmOTUyMDQ0Y2RlMWIwZjFlMmJfSUQ6NzY0MzgxODI3NjYyMzE0MjA4Ml8xNzgwODk5NzI4OjE3ODA5ODYxMjhfVjM)
+![image-13.png](/openclaw/images/image-13.png)
 
 ### 5、复杂任务的Planning能力
-
-![Image](https://internal-api-drive-stream.feishu.cn/space/api/box/stream/download/authcode/?code=YmYwOGY0YTAwZjQzZjk4MzYwMTAwOWQwNDg1ZGNjZGVfMGNlMjE3YmY2NmMxNzllYTJlMTZlYTExOGU2ZmUzZGVfSUQ6NzY0NzA4MDc5ODYxMzc2OTQxOV8xNzgwODk5NzI4OjE3ODA5ODYxMjhfVjM)
 
 ```python
 from deepagents import tool, ToolParameter
@@ -554,88 +530,83 @@ def write_todos(todos: list[dict], merge: bool = True) -> str:
     ...
 ```
 
-在 Harness 架构中，绝大多数工具都是“外部”的：查天气、发邮件、读文件。而 `write_todos` 是一个工具。它允许 Agent 在“思考”过程中，将大脑中的宏大目标，分解成一个具体的、带有状态的任务清单，并写入自己的上下文记忆。你可以把它看作 Agent 的“前额叶皮层”——负责规划、执行控制和自我监控。
+在Harness架构中，绝大多数工具都是“外部”的：查天气、发邮件、读文件。而`write_todos`是一个工具。它允许Agent在“思考”过程中，将大脑中的宏大目标，分解成一个具体的、带有状态的任务清单，并写入自己的上下文记忆。你可以把它看作Agent的“前额叶皮层”——负责规划、执行控制和自我监控。
 
 它的典型定义（JSON Schema）会包含以下能力：
 
 - 创建任务列表：接收一个目标，返回结构化的步骤清单。
-- 更新任务状态：将某个步骤标记为 `pending`、`in_progress`、`completed` 或 `cancelled`。
+
+- 更新任务状态：将某个步骤标记为`pending`、`in_progress`、`completed`或`cancelled`。
+
 - 插入新任务：在执行过程中，如果发现原来计划有遗漏，可以动态添加子任务。
+
 - 调整依赖：为任务设置前置依赖（例如“步骤B必须等步骤A完成”）。
 
-**`write_todos` 工具的作用：**
+**`write_todos`****工具的作用：**
 
-- 作为 Harness 工具：它享受 Harness 层的全部保护与增强。Harness 负责校验任务结构的合法性（id 不能重复，状态必须是枚举值），将模型的调用请求路由到这个内部工具，并把更新后的清单安全地注入到 Context。
-- 重塑 Context：`write_todos` 的输出不是给用户看的，而是直接写入 Agent 的上下文记忆。Context Engineering 模块会确保这个任务清单始终以最醒目的方式呈现在模型面前，甚至在工具选择时作为最高优先级参考。
-- 受 Prompt 引导：Agent 何时应该创建计划、更新状态、标记完成，正是由 Prompt Engineering 定义的。优秀的系统 Prompt 会教导模型：“在执行复杂任务前，必须先使用 `write_todos` 制定计划。每完成一个步骤，立即更新其状态为 `completed`。”
+- 作为Harness工具：它享受Harness层的全部保护与增强。Harness负责校验任务结构的合法性（id不能重复，状态必须是枚举值），将模型的调用请求路由到这个内部工具，并把更新后的清单安全地注入到Context。
 
-![Image](https://internal-api-drive-stream.feishu.cn/space/api/box/stream/download/authcode/?code=NWVmYjQxMjY3ZDNmNWFjYjkzNjEzOWVmN2FhOGNmMTBfYWUzODlkNDg5MzE3ZDAzNzk1NjhiNGM5N2M3MGI4NzRfSUQ6NzY0NzA4MDgxODM4MjkwMDE3N18xNzgwODk5NzI4OjE3ODA5ODYxMjhfVjM)
+- 重塑Context：`write_todos`的输出不是给用户看的，而是直接写入Agent的上下文记忆。Context Engineering模块会确保这个任务清单始终以最醒目的方式呈现在模型面前，甚至在工具选择时作为最高优先级参考。
+
+- 受Prompt引导：Agent何时应该创建计划、更新状态、标记完成，正是由Prompt Engineering定义的。优秀的系统Prompt会教导模型：“在执行复杂任务前，必须先使用 `write_todos` 制定计划。每完成一个步骤，立即更新其状态为`completed`。”
 
 #### 二、Planning能力的五层核心体现
 
-这不是简单的“列出 1、2、3”，而是一个完整的、可运作的规划引擎：
+这不是简单的“列出1、2、3”，而是一个完整的、可运作的规划引擎：
 
 ##### 目标分解与结构化
 
-当用户提出“帮我写一篇关于 AI Agent 的深度报告”时，模型不会直接去搜资料，而是先调用 `write_todos`，把目标拆解为一个 JSON 结构：
+当用户提出“帮我写一篇关于AI Agent的深度报告”时，模型不会直接去搜资料，而是先调用`write_todos`，把目标拆解为一个JSON结构：
 
-```json
-{
-  "todos": [
-    { "id": "1", "content": "收集近三年的关键论文和行业报告", "status": "pending" },
-    { "id": "2", "content": "提炼核心技术架构（Harness, Context, Prompt）", "status": "pending", "depends_on": ["1"] },
-    { "id": "3", "content": "撰写初稿，不少于1500字", "status": "pending", "depends_on": ["2"] },
-    { "id": "4", "content": "根据反馈修改并润色", "status": "pending", "depends_on": ["3"] }
-  ]
-}
-```
+json
+
+\{  "todos": \[    \{ "id": "1", "content": "收集近三年的关键论文和行业报告", "status": "pending" \},    \{ "id": "2", "content": "提炼核心技术架构（Harness, Context, Prompt）", "status": "pending", "depends\_on": \["1"\] \},    \{ "id": "3", "content": "撰写初稿，不少于1500字", "status": "pending", "depends\_on": \["2"\] \},    \{ "id": "4", "content": "根据反馈修改并润色", "status": "pending", "depends\_on": \["3"\] \}  \]\}
 
 这一步将自然语言的模糊目标，转化为了机器可处理、可追踪的结构化状态。
 
 ##### 状态驱动的执行循环
 
-任务清单一旦写入 Context，就会成为 Agent “记忆”的一部分。在后续的每一轮思考中，模型都能看到这个清单。Harness 层可以设计一个“状态检查钩子”，当模型想调用其他工具时，强制要求它指明“当前正在执行哪个 todo 任务”。
-这样，Agent 的行为就变成了：查询当前 `in_progress` 的任务 → 调用具体工具 → 工具返回后，调用 `write_todos` 将任务标记为 `completed` → 激活下一个 `pending` 任务。整个过程由状态驱动，而非盲目推理。
+任务清单一旦写入Context，就会成为Agent“记忆”的一部分。在后续的每一轮思考中，模型都能看到这个清单。Harness层可以设计一个“状态检查钩子”，当模型想调用其他工具时，强制要求它指明“当前正在执行哪个todo任务”。
+这样，Agent的行为就变成了：查询当前`in_progress`的任务 → 调用具体工具 → 工具返回后，调用`write_todos`将任务标记为`completed` → 激活下一个`pending`任务。整个过程由状态驱动，而非盲目推理。
 
 ##### 动态重规划与自我修正
 
-这是 `write_todos` 最体现“智能”的地方。执行过程中，Agent 会遇到意外，例如搜索论文时发现“近三年”资料太少。传统 Agent 可能就糊弄过去，或者直接生成一份低质量报告。但有了 `write_todos`，Agent 可以调用它来修改计划：
+这是`write_todos`最体现“智能”的地方。执行过程中，Agent会遇到意外，例如搜索论文时发现“近三年”资料太少。传统Agent可能就糊弄过去，或者直接生成一份低质量报告。但有了`write_todos`，Agent可以调用它来修改计划：
 
-- 将“收集近三年论文”的状态改为 `cancelled`，并附上原因。
+- 将“收集近三年论文”的状态改为`cancelled`，并附上原因。
+
 - 插入一个新任务：“扩大搜索范围至近五年，并备注时间限制”。
-- 重新评估后续依赖，可能将“撰写初稿”的预期内容调整。
 
-这个过程完全由 Agent 自己决策，无须人类干预。它让 Agent 具备了元认知调整能力。
+- 重新评估后续依赖，可能将“撰写初稿”的预期内容调整。
+    这个过程完全由Agent自己决策，无须人类干预。它让Agent具备了元认知调整能力。
 
 ##### 执行诊断与可解释性
 
-对于用户或开发者，`write_todos` 生成的清单就是一个天然的“审计日志”。你可以清楚地看到 Agent 原本计划做什么，中途遇到了什么问题，以及它是如何调整策略的。这大大提升了 Agent 的可解释性，不再是一个黑盒。
+对于用户或开发者，`write_todos`生成的清单就是一个天然的“审计日志”。你可以清楚地看到Agent原本计划做什么，中途遇到了什么问题，以及它是如何调整策略的。这大大提升了Agent的可解释性，不再是一个黑盒。
 
 ##### 长时任务的抗遗忘机制
 
-LLM 的上下文窗口有限，且在长对话中容易“忘记初衷”。**`write_todos` 将高层目标固化在上下文中**，形成持续的指引。即使对话经过了多轮压缩或摘要，这些结构化的任务状态（尤其是未完成的）也能被优先保留，确保 Agent 不会跑偏。
+LLM的上下文窗口有限，且在长对话中容易“忘记初衷”。**`write_todos`****将高层目标固化在上下文中**，形成持续的指引。即使对话经过了多轮压缩或摘要，这些结构化的任务状态（尤其是未完成的）也能被优先保留，确保Agent不会跑偏。
 
-![Image](https://internal-api-drive-stream.feishu.cn/space/api/box/stream/download/authcode/?code=YzI4NWM3NzA4YTFjODcyNjdmMDE5NzNmNWNkMmYxNDJfOTY5Y2I0NTdjNDNhZmQwZTUwOTRjMGU2MDcxYjJlNjhfSUQ6NzY0NzA4MDgzODI5OTA2MTE5MF8xNzgwODk5NzI4OjE3ODA5ODYxMjhfVjM)
+![image-10.png](/openclaw/images/image-10.png)
 
-![Image](https://internal-api-drive-stream.feishu.cn/space/api/box/stream/download/authcode/?code=OWIzMjk0ZWQ2MWViODY1ZGJjNWQ0MDA2NGY3MDQxNmJfMmYzMWE4NjU4ZmJmYzQyMTc1MDFhNTQwYmY1YTUyOGRfSUQ6NzY0MzgwNDAyOTA1MjM3Mzk2OV8xNzgwODk5NzI4OjE3ODA5ODYxMjhfVjM)
-
-![Image](https://internal-api-drive-stream.feishu.cn/space/api/box/stream/download/authcode/?code=N2Q4ZjFhNjI5Yjc3Yjg0Y2ZiZDk2Mzg4ZDFjZDllMjZfNDE2OGQyMDk0YjQ4NzJiNmYzNGZjMDM4MjlhZTIyNTBfSUQ6NzY0MzgwNDE0MzczOTk5NzM5N18xNzgwODk5NzI4OjE3ODA5ODYxMjhfVjM)
+![diagram-flowchart-5.png](/openclaw/images/diagram-flowchart-5.png)
 
 ### 6、SubAgent的弹性加载机制
 
 **项目中已有的，两个子 Agent 概览**
 
-![Image](https://internal-api-drive-stream.feishu.cn/space/api/box/stream/download/authcode/?code=ZjNmNDdiN2U3NTY0NzNjYWM1MWViMjEyOWY3NzdmNmRfZTA1ZGIxZDZjNzYzMjM1MjU4ZGFkNjZkODcwNDNhYWJfSUQ6NzY0MzgyNDcxNDc3OTAyMDI0NF8xNzgwODk5NzI4OjE3ODA5ODYxMjhfVjM)
+![image-5.png](/openclaw/images/image-5.png)
 
-**第 1 步：`load_subagent_configs()`** — 读取 `src/agent/subagents/configs/*.yaml`，校验 4 个必填字段（name、description、system_prompt、tools），返回原始 dict 列表，此时 tools 仍是字符串名称。
+**第 1 步：****`load_subagent_configs()`** — 读取 `src/agent/subagents/configs/*.yaml`，校验 4 个必填字段（name、description、system\_prompt、tools），返回原始 dict 列表，此时 tools 仍是字符串名称。
 
-**第 2 步：`resolve_subagent_tools()`** — 将 tools 字符串通过**子串匹配**（`pattern in tool_name`）映射为实际工具对象，同时合并 extra_middleware。
+**第 2 步：****`resolve_subagent_tools()`** — 将 tools 字符串通过**子串匹配**（`pattern in tool_name`）映射为实际工具对象，同时合并 extra\_middleware。
 
-**第 3 步：传入 `create_deep_agent(subagents=...)`** — DeepAgents 框架接管，每个 SubAgent 成为一个独立的 agent node。
+**第 3 步：传入 ****`create_deep_agent(subagents=...)`** — DeepAgents 框架接管，每个 SubAgent 成为一个独立的 agent node。
 
 #### 扩展新子 Agent 的模式：
 
-只需增加一个 YAML 文件，无需改任何 Python 代码：
+只需增加一个YAML文件，无需改任何 Python 代码：
 
 在 `src/agent/subagents/configs/` 下新建 `new_agent.yaml`：
 
@@ -663,9 +634,9 @@ api_view/api/
 └── agent_loader.py (上层) ← Agent 单例 / MongoDB 连接 / 展示消息存取
 ```
 
-### 2、双流模式 — 一条连接同时走两路
+### 2、 双流模式 — 一条连接同时走两路
 
-`chat.py` 从头到尾只做一件事：**把 Agent 流式输出转换成前端能消费的 SSE 事件序列**。但它的实现方式体现了项目特色。
+chat\.py 从头到尾只做一件事：**把 Agent 流式输出转换成前端能消费的 SSE 事件序列**。但它的实现方式体现了项目特色。
 
 ```python
 # chat.py:281-287
@@ -692,7 +663,7 @@ stream_mode=["messages", "values"]
           正常 SSE 事件 (token / tool_start / tool_args / tool_result / tool_end)
 ```
 
-##### 流 A：`messages` — 内容输出（AIMessage，ToolMessage）
+###### 流 A：`messages` — 内容输出（AIMessage，ToolMessage）
 
 ```text
 messages 流产出的 token 类型:
@@ -711,7 +682,7 @@ messages 流产出的 token 类型:
 └─────────────────────────────────────────────────────────┘
 ```
 
-##### 流 B：`values` — 中断检测
+###### 流 B：`values` — 中断检测
 
 ```python
 # 中断检测必须在 messages 处理之前执行 (line 296-366)
@@ -810,35 +781,45 @@ agent.astream(Command(resume={decisions:...}), config, ...)
       [SSE] done {thread_id: "...", content: "..."}
 ```
 
-## 第五、异步后台的子Agent（AsyncSubAgent）
+## 第五、补充：异步后台执行的子Agent（AsyncSubAgent）
 
 核心思想是：
 
 - 主 Agent 仍然运行在 FastAPI 后端中。
+
 - 耗时的采购分析子 Agent 不再由主 Agent 同步等待。
-- 采购分析任务通过 `start_async_task` 投递到本地 LangGraph / Agent Protocol Server。
+
+- 采购分析任务通过 start\_async\_task 投递到本地 LangGraph / Agent Protocol Server。
+
 - 子 Agent 在后台运行。
-- 前端拿到 `task_id` 后自动轮询任务状态。
+
+- 前端拿到 task\_id 后自动轮询任务状态。
+
 - 任务完成后，前端自动显示结果。
 
 ### 1、为什么需要AsyncSubAgent
 
-同步 subagent 会阻塞 supervisor，异步 subagent 会立即返回任务 ID，supervisor 可以继续和用户交互。很多人听到 AsyncSubAgent，会误以为它只是 Python 里的：`async def xxx()` 异步函数。但不是。AsyncSubAgent 的“异步”不是指 Python 协程，而是指：**子 Agent 的生命周期从主 Agent 当前请求中拆出来了。**
+同步 subagent 会阻塞 supervisor，异步 subagent 会立即返回任务 ID，supervisor 可以继续和用户交互。很多人听到 AsyncSubAgent，会误以为它只是 Python 里的：async def xxx\(\) 异步函数。但不是。AsyncSubAgent 的“异步”不是指 Python 协程，而是指：**子 Agent 的生命周期从主 Agent 当前请求中拆出来了。**
 
 它有自己的：
 
 - thread
+
 - run
+
 - state
+
 - message history
+
 - task status
+
 - task id
 
 **同步 subagent 像函数调用。AsyncSubAgent 像提交后台任务。**
 
-![Image](https://internal-api-drive-stream.feishu.cn/space/api/box/stream/download/authcode/?code=YjJiY2FlMTMwMmZmZmIxNmNiNmE1ZjUyNWI2MzQ5ODFfYzQ3MmU0MDcyYzMxZjc1OTk4NTVlMDE2N2UwZGJjMDlfSUQ6NzY0ODY3NDc0OTY2OTAxODg2Ml8xNzgwODk5NzI4OjE3ODA5ODYxMjhfVjM)
+![image-12.png](/openclaw/images/image-12.png)
 
-![Image](https://internal-api-drive-stream.feishu.cn/space/api/box/stream/download/authcode/?code=YmRhY2FiOTZkMzUxMGNiMDhkMGM0YmIyZDE2N2Q2MjhfNTI4MDc5ZWRlZDk5MThjOTJlNTQwNTJmM2E1YzY2ZDZfSUQ6NzY0ODY3NDg2MTI2NjY2ODUwMV8xNzgwODk5NzI4OjE3ODA5ODYxMjhfVjM)
+![image-6.png](/openclaw/images/image-6.png)
 
 ### 2、Agent Protocol Server是什么？
 
@@ -847,14 +828,20 @@ Agent Protocol Server 可以理解为一个“标准化的 Agent 后台任务服
 它不是普通的 FastAPI 聊天接口，也不是简单的 Python 后台线程。它的核心职责是：
 
 - 创建 Agent 任务线程，也就是 thread
+
 - 启动一次 Agent 执行，也就是 run
+
 - 查询任务运行状态
+
 - 保存任务状态和上下文
+
 - 支持取消任务
+
 - 支持向运行中的任务追加新指令
+
 - 让远程 Agent 可以通过统一协议被调用
 
-![Image](https://internal-api-drive-stream.feishu.cn/space/api/box/stream/download/authcode/?code=YzcxZGUxZmE1M2U2NjVlYzNlMjUxM2ZiMzRjODU0NGNfNWJmZDcwYjJiZDVhZmJmZDgxZjFhY2QxNjEwNWJiNjVfSUQ6NzY0ODY3NjQ3NDQ1ODkxNzgzOV8xNzgwODk5NzI4OjE3ODA5ODYxMjhfVjM)
+![image-11.png](/openclaw/images/image-11.png)
 
 所以在我的项目里，本地启动的 LangGraph / Agent Protocol Server 就承担了这个角色。
 
@@ -864,21 +851,21 @@ Agent Protocol Server 可以理解为一个“标准化的 Agent 后台任务服
 
 **Agent Protocol Server 的作用，就是把这种耗时 Agent 任务变成后台任务：**
 
-![Image](https://internal-api-drive-stream.feishu.cn/space/api/box/stream/download/authcode/?code=YzY4YjUwYWVlNjM2ZDkyMjY0MGEwMTY4OWUzNzgwYWRfYjBhYmZkYTU0NTRiNzkyNzQ0MDc4NTdjMWNmNDNlMGFfSUQ6NzY0ODY3MjkzMTg3ODYzNjc1Nl8xNzgwODk5NzI4OjE3ODA5ODYxMjhfVjM)
+![Procurement-Analysis-Async-2026-06-07-151550.png](/openclaw/images/Procurement-Analysis-Async-2026-06-07-151550.png)
 
-![Image](https://internal-api-drive-stream.feishu.cn/space/api/box/stream/download/authcode/?code=YWNhM2YwY2RjYmExZmU5MThjZjMyYzVmODg3ODdhNTRfNGJlMGI1MTI5NzY1NThlMjYwOTQ4MzgzOGNhYTk2NmZfSUQ6NzY0ODY3MTg0NTUyNDMyNzYxMF8xNzgwODk5NzI4OjE3ODA5ODYxMjhfVjM)
+![Procurement-Analysis-Async-2026-06-07-151247.png](/openclaw/images/Procurement-Analysis-Async-2026-06-07-151247.png)
 
 ### 3、异步子Agent代码解析
 
 1. **启动入口**
 
-`start_web.py`
+start\_web\.py
 
-这个文件负责统一启动整个项目，不需要你手动执行 `langgraph dev`。
+这个文件负责统一启动整个项目，不需要你手动执行 langgraph dev。
 
 当前启动链路大致是：
 
-`MCP Server → 全局 OpenSandbox 预热 → LangGraph / Agent Protocol Server → FastAPI 后端 → Vue 前端`
+`MCP Server→ 全局 OpenSandbox 预热→ LangGraph / Agent Protocol Server→ FastAPI 后端→ Vue 前端`
 
 其中和 AsyncSubAgent 最相关的是这一步：
 
@@ -892,50 +879,37 @@ Agent Protocol Server 可以理解为一个“标准化的 Agent 后台任务服
 
 2. **LangGraph 图注册**
 
-`langgraph.json`
+langgraph\.json
 
 这里注册异步采购分析 Agent：
 
-```json
-{
-  "graphs": {
-    "procurement_analyst_async": "./src/agent/async_procurement_analyst.py:agent"
-  }
-}
-```
+`{  "graphs": {    "procurement_analyst_async": "./src/agent/async_procurement_analyst.py:agent"  }}`
 
-这里的 `procurement_analyst_async` 很关键。
+这里的 procurement\_analyst\_async 很关键。
 
-它必须和主 Agent 里 AsyncSubAgent 的 `graph_id` 保持一致：`ASYNC_ANALYST_GRAPH_ID = "procurement_analyst_async"`
+它必须和主 Agent 里 AsyncSubAgent 的 graph\_id 保持一致：`ASYNC_ANALYST_GRAPH_ID = "procurement_analyst_async"`
 
-否则 `start_async_task` 找不到要启动的后台 Agent。
+否则 start\_async\_task 找不到要启动的后台 Agent。
 
 3. **主 Agent 注册 AsyncSubAgent**
 
-`src/agent/main_agent.py`
+src/agent/main\_agent\.py
 
 这是主 Agent 的核心文件。
 
 当前它做了几件事：
 
-- 引入 AsyncSubAgent
+1. 引入 AsyncSubAgent
 
-```python
-from deepagents import AsyncSubAgent, create_deep_agent
-```
+`from deepagents import AsyncSubAgent, create_deep_agent`
 
-- 配置 Agent Protocol Server 地址
+2. 配置 Agent Protocol Server 地址
 
-```python
-ASYNC_ANALYST_URL = os.environ.get(
-    "ASYNC_AGENT_PROTOCOL_URL",
-    "http://127.0.0.1:2024",
-)
-```
+`ASYNC_ANALYST_URL = os.environ.get(    "ASYNC_AGENT_PROTOCOL_URL",    "http://127.0.0.1:2024",)`
 
-- 配置异步采购分析 Agent
+3. 配置异步采购分析 Agent
 
-```python
+```json
 async_subagents: list[AsyncSubAgent] = [
     {
         "name": "procurement-analyst",
@@ -946,36 +920,28 @@ async_subagents: list[AsyncSubAgent] = [
 ]
 ```
 
-- 把同步子 Agent 和异步子 Agent 合并：
+4. 把同步子 Agent 和异步子 Agent 合并：
 
-```python
-subagents = sync_subagents + async_subagents
-```
+`subagents = sync_subagents + async_subagents`
 
-- 创建 DeepAgent：
+5. 创建 DeepAgent：
 
-```python
-agent_graph = create_deep_agent(
-    ...
-    subagents=subagents,
-    ...
-)
-```
+`agent_graph = create_deep_agent(    ...    subagents=subagents,    ...)`
 
-DeepAgents 会根据是否存在 `graph_id` 来判断这是 AsyncSubAgent。有 `graph_id` 的会走异步机制，并自动注册。
+DeepAgents 会根据是否存在 graph\_id 来判断这是 AsyncSubAgent。有 graph\_id 的会走异步机制，并自动注册\.
 
-4. **同步子 Agent 和异步子 Agent 的拆分**
+6. **同步子 Agent 和异步子 Agent 的拆分**
 
-`procurement-analyst` 不再注册到同步 `task` 工具里，在 `main_agent.py` 里面：
+`procurement-analyst 不再注册到同步 task 工具里`，在main\_agent\.py里面
 
-```python
+```markdown
 sync_subagent_configs = [
     c for c in precomputed.raw_subagent_configs
     if c.get("name") != "procurement-analyst"
 ]
 ```
 
-否则模型可能仍然通过同步 `task` 调用采购分析子 Agent。
+否则模型可能仍然通过同步 task 调用采购分析子 Agent。
 
 现在的设计是：
 
@@ -983,9 +949,9 @@ sync_subagent_configs = [
 
 `procurement-order → 同步 SubAgent → task`
 
-5. **异步采购分析 Agent 本体**
+7. **异步采购分析 Agent 本体**
 
-`src/agent/async_procurement_analyst.py`
+src/agent/async\_procurement\_analyst\.py
 
 这是后台真正执行采购分析任务的 Agent。
 
@@ -994,40 +960,49 @@ sync_subagent_configs = [
 它主要负责：
 
 - 加载采购分析 YAML 配置
+
 - 创建采购分析 DeepAgent
+
 - 加载 MCP 工具
+
 - 使用全局 OpenSandbox
+
 - 运行采购分析技能
+
 - 输出最终分析结果
 
-它不是由 FastAPI 直接调用，而是由 Agent Protocol Server 根据 `graph_id` 启动。
+它不是由 FastAPI 直接调用，而是由 Agent Protocol Server 根据 graph\_id 启动。
 
 关系是：
 
-`start_async_task → Agent Protocol Server → graph_id = procurement_analyst_async → async_procurement_analyst.py:agent`
+`start_async_task`
 
-6. **主 Agent 提示词控制**
+`→ Agent Protocol Server`
 
-`src/agent/memory/prompts.py`
+`→ graph_id = procurement_analyst_async`
+
+`→ async_procurement_analyst.py:agent`
+
+8. **主 Agent 提示词控制**
+
+src/agent/memory/prompts\.py
 
 这里现在已经明确规定：
 
-`采购分析 → 使用 start_async_task 启动 procurement-analyst 后台任务`
-
-`订单操作 → 使用 task 委派 procurement-order`
+`采购分析 → 使用 start_async_task 启动 procurement-analyst 后台任务订单操作 → 使用 task 委派 procurement-order`
 
 并且强调：
 
-`task 工具只用于 procurement-order，严禁用 task 启动 procurement-analyst`
+`task 工具只用于 procurement-order严禁用 task 启动 procurement-analyst`
 
 这个文件决定主 Agent 在普通对话中怎么选择工具。
 
-7. **长期记忆文件**
+9. **长期记忆文件**
 
-`src/agent/memory/AGENTS.md`
+src/agent/memory/AGENTS\.md
 
 这个文件会作为 Agent 记忆/行为规范被加载。
 
-当前它对 `procurement-analyst` 的规则是：
+当前它对 procurement\-analyst 的规则是：
 
-`必须调用 start_async_task`，`严禁用 task 工具启动 procurement-analyst`，`启动后不要立刻 check_async_task`，`启动后不要等待分析结果`，`立即返回 task_id`
+`必须调用 start_async_task严禁用 task 工具启动 procurement-analyst启动后不要立刻 check_async_task启动后不要等待分析结果立即返回 task_id`
