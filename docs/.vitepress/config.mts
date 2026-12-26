@@ -229,7 +229,8 @@ export default withMermaid(defineConfig({
           text: '项目实战 · 云日记',
           items: [
             { text: '用户模块构建思路', link: '/java/cloud-note-user' },
-            { text: '项目复盘总结', link: '/java/cloud-note-review' }
+            { text: '项目复盘总结', link: '/java/cloud-note-review' },
+            { text: '云R记课件（PDF 转换版）', link: '/java/cloud-note-pdf' }
           ]
         }
       ],
