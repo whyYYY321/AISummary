@@ -62,6 +62,11 @@ export default withMermaid(defineConfig({
         text: '大数据',
         items: [
           { text: '模块首页', link: '/bigdata/' },
+          { text: '数仓维度建模理论知识总结', link: '/bigdata/warehouse-modeling' },
+          { text: 'Flume & DataX 知识总结', link: '/bigdata/flume-datax' },
+          { text: 'Presto 知识总结', link: '/bigdata/presto' },
+          { text: 'DolphinScheduler 知识总结', link: '/bigdata/dolphinscheduler' },
+          { text: 'Redis 知识总结', link: '/bigdata/redis' },
           { text: 'ZooKeeper 知识总结', link: '/bigdata/zookeeper' },
           { text: 'HDFS 知识总结', link: '/bigdata/hdfs' },
           { text: 'MapReduce 知识总结', link: '/bigdata/mapreduce' },
@@ -76,7 +81,8 @@ export default withMermaid(defineConfig({
           { text: 'Spark Core', link: '/bigdata/spark-core' },
           { text: 'Spark SQL', link: '/bigdata/spark-sql' },
           { text: 'Spark 优化', link: '/bigdata/spark-optimize' },
-          { text: '大数据阶段一面试真题', link: '/bigdata/interview' }
+          { text: '大数据阶段二面试真题（37 题）', link: '/bigdata/interview-stage2' },
+          { text: '大数据阶段一面试真题（47 题）', link: '/bigdata/interview' }
         ]
       },
       {
@@ -185,6 +191,16 @@ export default withMermaid(defineConfig({
           link: '/bigdata/'
         },
         {
+          text: '阶段二 · 数仓与工具链',
+          items: [
+            { text: '数仓维度建模理论知识总结', link: '/bigdata/warehouse-modeling' },
+            { text: 'Flume & DataX 知识总结', link: '/bigdata/flume-datax' },
+            { text: 'Presto 知识总结', link: '/bigdata/presto' },
+            { text: 'DolphinScheduler 知识总结', link: '/bigdata/dolphinscheduler' },
+            { text: 'Redis 知识总结', link: '/bigdata/redis' }
+          ]
+        },
+        {
           text: '分布式协调',
           items: [
             { text: 'ZooKeeper 知识总结', link: '/bigdata/zookeeper' }
@@ -226,6 +242,7 @@ export default withMermaid(defineConfig({
         {
           text: '面试真题',
           items: [
+            { text: '大数据阶段二面试真题（37 题）', link: '/bigdata/interview-stage2' },
             { text: '大数据阶段一面试真题（47 题）', link: '/bigdata/interview' }
           ]
         }
