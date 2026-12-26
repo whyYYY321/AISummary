@@ -11,7 +11,6 @@
 | [大数据阶段一](/bigdata/) | MOC 枢纽页 |
 | [Linux 命令分类总结](/ops/linux) | 前置：Linux 基础命令（文件/进程/网络/权限） |
 | [Linux 命令速查表](/ops/linux-ref) | 前置：Linux 命令一页速查 |
-| [Linux 常用指令知识总结](/java/linux) | 同级：Linux 部署实操（环境变量/服务/免密） |
 
 > 来源：Shell.pdf（60 页，第 1~8 章）；环境：CentOS 7 / bash
 

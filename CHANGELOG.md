@@ -2,6 +2,7 @@
 
 ## 未发布
 
+- 2026-12-26：Java 模块精简与项目实战条目调整：删除《Linux 常用指令》（docs/java/linux.md）与《Redis 缓存》（docs/java/redis.md）两篇（已分别由运维模块 /ops/linux、大数据模块 /bigdata/redis 覆盖），同步移除顶部导航、侧边栏「部署与缓存」分组、Java 模块首页与首页卡片中的入口，清理 ops/shell.md 中指向 /java/linux 的失效链接；《云R记》条目统一更名为「云R记」（去掉「课件（PDF 转换版）」，页面 H1 同步改为「云R记」）；项目实战条目顺序调整为 云R记 → 用户模块构建思路 → 项目复盘总结；首页 Java 卡片更新为 18 篇笔记并重写简介。影响范围为 docs/java、docs/index.md、docs/.vitepress/config.mts、docs/ops/shell.md 与 CHANGELOG.md。
 - 2026-12-26：接入「大数据阶段二」知识总结与面试题至大数据模块（docs/bigdata 新增 6 篇）：仅取 `02-知识总结` 中的 5 篇知识总结——《数仓维度建模理论知识总结》（warehouse-modeling.md）、《Flume & DataX 知识总结》（flume-datax.md）、《Presto 知识总结》（presto.md）、《DolphinScheduler 知识总结》（dolphinscheduler.md）、《Redis 知识总结》（redis.md），以及 `面试题/数仓面试问题解答.md` 整理为《大数据阶段二面试真题（数据仓库）》（interview-stage2.md，37 题）；未收录原始讲义、MOC 索引与课件 PDF。转换时去掉 Obsidian frontmatter，`[[wikilink]]` 转为站内链接（跨阶段一 / 运维模块），移除失效本地图片引用与课件 PDF 相对链接，修复 DWD 全称中嵌套加粗导致的 Markdown 解析错乱。`docs/bigdata/index.md` 重写为「阶段二 + 阶段一」双阶段首页（两套学习路径 Mermaid 图 + 分类目录），为 Mermaid 节点补充深色文字颜色修复暗色模式可读性；顶部导航、`/bigdata/` 侧边栏新增「阶段二 · 数仓与工具链」分组与阶段二面试真题入口，首页大数据卡片更新为 21 篇笔记并补充 6 个条目。影响范围为 docs/bigdata、docs/index.md、docs/.vitepress/config.mts 与 CHANGELOG.md。
 - 2026-12-26：顶部导航五个模块全部改为下拉菜单（docs/.vitepress/config.mts、theme/custom.css）：Java 与大数据由单项链接改为下拉列表（模块首页 + 各自全部文档，顺序与侧边栏一致），与 Python / 运维 / AI 形式统一；Python 下拉补充 NumPy、Pandas 两篇。超长下拉菜单限制最大高度为视口高度并支持内部细滚动条。影响范围为全站顶部导航。
 - 2026-12-26：文档左侧「本页目录」进入时默认缩略模式（theme/TocTree.vue）：构建标题树后将所有非根级可折叠章节默认折叠，仅展示文档标题与一级章节，进入页面不再自动展开标题；移除滚动时自动展开当前章节祖先的逻辑，改为完全由用户点击箭头展开/折叠，滚动仅保留当前项高亮。影响范围为全站文档页目录。

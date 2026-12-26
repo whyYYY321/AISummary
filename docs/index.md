@@ -14,8 +14,8 @@ groups:
     icon: ☕
     color: '#8b6bd0'
     title: Java 后端
-    meta: 20 篇笔记
-    details: HTML / CSS / JavaScript 前端基础、Servlet / JSP / FreeMarker 与 Spring 全家桶、SpringBoot、Linux 部署、Redis 缓存及云日记项目实战（含 165 页云R记课件 PDF 转换全文）。
+    meta: 18 篇笔记
+    details: HTML / CSS / JavaScript 前端基础、Servlet / JSP / FreeMarker 与 Spring 全家桶、SpringBoot 及云日记、云R记项目实战。
     link: /java/
     items:
       - title: HTML 知识总结
@@ -36,14 +36,12 @@ groups:
         link: /java/springmvc
       - title: SpringBoot
         link: /java/springboot
-      - title: Linux 常用指令
-        link: /java/linux
-      - title: Redis 缓存
-        link: /java/redis
+      - title: 云R记
+        link: /java/cloud-note-pdf
+      - title: 用户模块构建思路
+        link: /java/cloud-note-user
       - title: 云日记 · 项目复盘总结
         link: /java/cloud-note-review
-      - title: 云R记课件（PDF 转换版）
-        link: /java/cloud-note-pdf
   - key: python
     icon: 🐍
     color: '#3b7ddd'

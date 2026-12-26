@@ -37,11 +37,9 @@ export default withMermaid(defineConfig({
           { text: 'Spring JDBC 与事务', link: '/java/spring-jdbc-tx' },
           { text: 'SpringMVC', link: '/java/springmvc' },
           { text: 'SpringBoot', link: '/java/springboot' },
-          { text: 'Linux 常用指令', link: '/java/linux' },
-          { text: 'Redis 缓存', link: '/java/redis' },
+          { text: '云R记', link: '/java/cloud-note-pdf' },
           { text: '用户模块构建思路', link: '/java/cloud-note-user' },
-          { text: '项目复盘总结', link: '/java/cloud-note-review' },
-          { text: '云R记课件（PDF 转换版）', link: '/java/cloud-note-pdf' }
+          { text: '项目复盘总结', link: '/java/cloud-note-review' }
         ]
       },
       {
@@ -283,18 +281,11 @@ export default withMermaid(defineConfig({
           ]
         },
         {
-          text: '部署与缓存',
-          items: [
-            { text: 'Linux 常用指令', link: '/java/linux' },
-            { text: 'Redis 缓存', link: '/java/redis' }
-          ]
-        },
-        {
           text: '项目实战 · 云日记',
           items: [
+            { text: '云R记', link: '/java/cloud-note-pdf' },
             { text: '用户模块构建思路', link: '/java/cloud-note-user' },
-            { text: '项目复盘总结', link: '/java/cloud-note-review' },
-            { text: '云R记课件（PDF 转换版）', link: '/java/cloud-note-pdf' }
+            { text: '项目复盘总结', link: '/java/cloud-note-review' }
           ]
         }
       ],
