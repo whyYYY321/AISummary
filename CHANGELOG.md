@@ -2,6 +2,8 @@
 
 ## 未发布
 
+- 2026-12-26：面试真题按模块拆分出独立文档：docs/ops/interview.md《Docker & K8s 面试真题》（9 题，Q1–Q9），docs/python/interview.md《Python 面试真题》（25 题，Q10–Q34：Python 语言基础、并发并行与异步、计算机网络）；Python / 运维索引页、首页卡片、导航与侧边栏加入入口，面试真题全本页与面试题库首页增加拆分指引。影响范围为 docs/ops、docs/python、docs/interview、docs/index.md 与站点导航。
+
 - 2026-12-26：将 NumPy、Pandas 两篇笔记从「大数据」模块移至 Python 模块（docs/python/numpy.md、docs/python/pandas.md），Python 索引与侧边栏新增「数据分析基础库」分组，Python 首页卡片增至 7 篇；大数据模块改为「整理中」占位页，导航改为单项入口。影响范围为 docs/python、docs/bigdata、docs/index.md、站点导航与侧边栏。
 
 - 2026-12-26：新增 Python、运维与云原生、大数据与数据分析、Java 后端四个独立模块（docs/python、docs/ops、docs/bigdata、docs/java）：Python 5 篇（基础编程、高级编程、网络与并发编程、聊天室代码拆解、聊天室运行流程走查），运维 2 篇（Docker & K8s 知识总结、速查笔记），大数据 2 篇（NumPy、Pandas），Java 为「整理中」占位页；面试题库新增《面试真题整理 75 题》（docs/interview/real-questions.md）。首页入口改为 Python / 运维 / 大数据 / AI / Java 五类分类卡片（彩色图标、强调色边框、子条目列表、暗色模式适配），导航与侧边栏同步重构。影响范围为 docs/index.md、docs/.vitepress/theme/KnowledgeHome.vue、docs/.vitepress/config.mts 及新增模块目录。

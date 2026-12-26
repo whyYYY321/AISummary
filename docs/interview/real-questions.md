@@ -7,6 +7,7 @@
 > - 原文明显笔误已修正：Tempature→Temperature、Summerize→Summarize、Manger→Manager、asnyc→async、Volumn→Volume、Agetn→Agent、进城→进程。
 > - 分级：⭐ 基础概念 · ⭐⭐ 原理理解 · ⭐⭐⭐ 工程实战。
 > - 建议：先自测再看答案。
+> - 拆分阅读：部署容器部分已同步到[《Docker & K8s 面试真题》](/ops/interview)（Q1–Q9），Python、并发与网络部分已同步到[《Python 面试真题》](/python/interview)（Q10–Q34），可按模块单独复习。
 
 ---
 

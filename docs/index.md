@@ -14,8 +14,8 @@ groups:
     icon: 🐍
     color: '#3b7ddd'
     title: Python 编程
-    meta: 7 篇笔记
-    details: 基础语法、高级特性、网络与并发编程、NumPy / Pandas 数据分析，附多人聊天室项目代码拆解与运行流程走查。
+    meta: 8 篇笔记
+    details: 基础语法、高级特性、网络与并发编程、NumPy / Pandas 数据分析、聊天室项目拆解与面试真题。
     link: /python/
     items:
       - title: Python 基础编程
@@ -32,18 +32,22 @@ groups:
         link: /python/chatroom-code
       - title: 聊天室运行流程走查
         link: /python/chatroom-flow
+      - title: Python 面试真题（25 题）
+        link: /python/interview
   - key: ops
     icon: 🐳
     color: '#2e9e8f'
     title: 运维与云原生
-    meta: 2 篇笔记
-    details: Docker 容器化与 Kubernetes 集群编排：镜像、数据卷、Compose、集群架构、核心资源对象与命令速查。
+    meta: 3 篇笔记
+    details: Docker 容器化与 Kubernetes 集群编排：镜像、数据卷、Compose、集群架构、核心资源对象与命令速查，附 9 道面试真题。
     link: /ops/
     items:
       - title: Docker & K8s 知识总结
         link: /ops/docker-k8s
       - title: Docker & K8s 速查笔记
         link: /ops/docker-k8s-ref
+      - title: Docker & K8s 面试真题（9 题）
+        link: /ops/interview
   - key: bigdata
     icon: 📊
     color: '#c08a2e'

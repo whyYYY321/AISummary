@@ -26,7 +26,8 @@ export default withMermaid(defineConfig({
           { text: 'Python 高级编程', link: '/python/advanced' },
           { text: 'Python 网络与并发编程', link: '/python/network-concurrency' },
           { text: '聊天室项目代码拆解', link: '/python/chatroom-code' },
-          { text: '聊天室运行流程走查', link: '/python/chatroom-flow' }
+          { text: '聊天室运行流程走查', link: '/python/chatroom-flow' },
+          { text: 'Python 面试真题', link: '/python/interview' }
         ]
       },
       {
@@ -34,7 +35,8 @@ export default withMermaid(defineConfig({
         items: [
           { text: '模块首页', link: '/ops/' },
           { text: 'Docker & K8s 知识总结', link: '/ops/docker-k8s' },
-          { text: 'Docker & K8s 速查笔记', link: '/ops/docker-k8s-ref' }
+          { text: 'Docker & K8s 速查笔记', link: '/ops/docker-k8s-ref' },
+          { text: 'Docker & K8s 面试真题', link: '/ops/interview' }
         ]
       },
       { text: '大数据', link: '/bigdata/' },
@@ -80,6 +82,12 @@ export default withMermaid(defineConfig({
             { text: 'NumPy 知识总结', link: '/python/numpy' },
             { text: 'Pandas 知识总结', link: '/python/pandas' }
           ]
+        },
+        {
+          text: '面试真题',
+          items: [
+            { text: 'Python 面试真题（25 题）', link: '/python/interview' }
+          ]
         }
       ],
       '/ops/': [
@@ -92,6 +100,12 @@ export default withMermaid(defineConfig({
           items: [
             { text: 'Docker & K8s 知识总结', link: '/ops/docker-k8s' },
             { text: 'Docker & K8s 速查笔记', link: '/ops/docker-k8s-ref' }
+          ]
+        },
+        {
+          text: '面试真题',
+          items: [
+            { text: 'Docker & K8s 面试真题（9 题）', link: '/ops/interview' }
           ]
         }
       ],
