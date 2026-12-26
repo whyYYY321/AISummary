@@ -6,7 +6,7 @@ export default withMermaid(defineConfig({
   base: '/AISummary/',
   lang: 'zh-CN',
   title: '知识库笔记',
-  description: '个人知识库：AI 大模型、LangChain、LangGraph、RAG 等学习笔记',
+  description: '个人知识库：Python、运维与云原生、大数据、AI 大模型（LangChain、LangGraph、RAG）与 Java 学习笔记',
   cleanUrls: true,
   ignoreDeadLinks: true,
 
@@ -19,7 +19,34 @@ export default withMermaid(defineConfig({
     nav: [
       { text: '首页', link: '/' },
       {
-        text: 'AiNote',
+        text: 'Python',
+        items: [
+          { text: '模块首页', link: '/python/' },
+          { text: 'Python 基础编程', link: '/python/basic' },
+          { text: 'Python 高级编程', link: '/python/advanced' },
+          { text: 'Python 网络与并发编程', link: '/python/network-concurrency' },
+          { text: '聊天室项目代码拆解', link: '/python/chatroom-code' },
+          { text: '聊天室运行流程走查', link: '/python/chatroom-flow' }
+        ]
+      },
+      {
+        text: '运维',
+        items: [
+          { text: '模块首页', link: '/ops/' },
+          { text: 'Docker & K8s 知识总结', link: '/ops/docker-k8s' },
+          { text: 'Docker & K8s 速查笔记', link: '/ops/docker-k8s-ref' }
+        ]
+      },
+      {
+        text: '大数据',
+        items: [
+          { text: '模块首页', link: '/bigdata/' },
+          { text: 'NumPy 知识总结', link: '/bigdata/numpy' },
+          { text: 'Pandas 知识总结', link: '/bigdata/pandas' }
+        ]
+      },
+      {
+        text: 'AI',
         items: [
           { text: 'LangChain', link: '/langchain/' },
           { text: 'LangGraph', link: '/langgraph/' },
@@ -29,10 +56,64 @@ export default withMermaid(defineConfig({
           { text: 'Agent Loop & Loop Engineering', link: '/agent-loop/' },
           { text: '面试考核题库', link: '/interview/' }
         ]
-      }
+      },
+      { text: 'Java', link: '/java/' }
     ],
 
     sidebar: {
+      '/python/': [
+        {
+          text: 'Python 编程',
+          link: '/python/'
+        },
+        {
+          text: '课程笔记',
+          items: [
+            { text: 'Python 基础编程', link: '/python/basic' },
+            { text: 'Python 高级编程', link: '/python/advanced' },
+            { text: 'Python 网络与并发编程', link: '/python/network-concurrency' }
+          ]
+        },
+        {
+          text: '聊天室项目实战',
+          items: [
+            { text: '项目代码拆解分析', link: '/python/chatroom-code' },
+            { text: '项目运行流程走查', link: '/python/chatroom-flow' }
+          ]
+        }
+      ],
+      '/ops/': [
+        {
+          text: '运维与云原生',
+          link: '/ops/'
+        },
+        {
+          text: 'Docker & K8s',
+          items: [
+            { text: 'Docker & K8s 知识总结', link: '/ops/docker-k8s' },
+            { text: 'Docker & K8s 速查笔记', link: '/ops/docker-k8s-ref' }
+          ]
+        }
+      ],
+      '/bigdata/': [
+        {
+          text: '大数据与数据分析',
+          link: '/bigdata/'
+        },
+        {
+          text: '数据分析基础库',
+          items: [
+            { text: 'NumPy 知识总结', link: '/bigdata/numpy' },
+            { text: 'Pandas 知识总结', link: '/bigdata/pandas' }
+          ]
+        }
+      ],
+      '/java/': [
+        {
+          text: 'Java 后端',
+          link: '/java/'
+        }
+      ],
       '/langchain/': [
         {
           text: '课程索引',
@@ -143,6 +224,12 @@ export default withMermaid(defineConfig({
             { text: '六、多智能体项目开发（9 题）', link: '/interview/06-multi-agent' },
             { text: '七、RAG 企业知识库开发（16 题）', link: '/interview/07-rag' },
             { text: '八、多模态 RAG 与 RAGAS（4 题）', link: '/interview/08-multimodal-ragas' }
+          ]
+        },
+        {
+          text: '面试真题整理',
+          items: [
+            { text: '面试真题 75 题（全本）', link: '/interview/real-questions' }
           ]
         }
       ]

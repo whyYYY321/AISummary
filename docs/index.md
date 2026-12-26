@@ -3,41 +3,85 @@ layout: page
 
 hero:
   name: 知识库笔记
-  text: 大模型应用学习与项目实践
+  text: 从编程基础到 AI 大模型应用
+  tagline: Python、运维、大数据、AI 与 Java 五大方向的学习笔记与项目实战复盘。
   actions:
-    - theme: brand
-      text: 开始阅读
-      link: /langchain/
+    - text: 从 Python 开始阅读
+      link: /python/
 
-features:
-  - icon: 🔗
-    title: LangChain
-    details: 模型调用、Agent、记忆、人机协同、安全护栏、Runtime 与 MCP。
-    link: /langchain/
-  - icon: 🕸️
-    title: LangGraph
-    details: 状态图编排、持久化、容错、流式输出、人机介入、子图与时间旅行。
-    link: /langgraph/
-  - icon: 🧳
-    title: 携程助手项目
-    details: 携程智能助手项目配套资料与项目背景文档。
-    link: /ctrip/
-  - icon: 📚
-    title: RAG 项目
-    details: 传统 RAG 检索增强、多模态文档解析与问答流程。
-    link: /rag/
-  - icon: 🦞
-    title: OpenClaw 企业实战
-    details: 从 Agent 概念到 OpenClaw：DeepAgents、文件后端、SubAgent、沙箱、上下文工程与 ERP 智能采购助手实战。
-    link: /openclaw/
-  - icon: 🔁
-    title: Agent Loop & Loop Engineering
-    details: Agent Loop 核心机制、Loop Engineering 演进脉络、五大构建块与记忆层、设计要素与风险，以及两个完整案例。
-    link: /agent-loop/
-  - icon: 📝
-    title: 面试考核题库
-    details: 第二阶段模拟考核 86 道去重题目深度解析与面试参考答案，覆盖 7 大模块。
-    link: /interview/
+groups:
+  - key: python
+    icon: 🐍
+    color: '#3b7ddd'
+    title: Python 编程
+    meta: 5 篇笔记
+    details: 基础语法、高级特性、网络与并发编程，附多人聊天室项目代码拆解与运行流程走查。
+    link: /python/
+    items:
+      - title: Python 基础编程
+        link: /python/basic
+      - title: Python 高级编程
+        link: /python/advanced
+      - title: Python 网络与并发编程
+        link: /python/network-concurrency
+      - title: 聊天室项目代码拆解
+        link: /python/chatroom-code
+      - title: 聊天室运行流程走查
+        link: /python/chatroom-flow
+  - key: ops
+    icon: 🐳
+    color: '#2e9e8f'
+    title: 运维与云原生
+    meta: 2 篇笔记
+    details: Docker 容器化与 Kubernetes 集群编排：镜像、数据卷、Compose、集群架构、核心资源对象与命令速查。
+    link: /ops/
+    items:
+      - title: Docker & K8s 知识总结
+        link: /ops/docker-k8s
+      - title: Docker & K8s 速查笔记
+        link: /ops/docker-k8s-ref
+  - key: bigdata
+    icon: 📊
+    color: '#c08a2e'
+    title: 大数据与数据分析
+    meta: 2 篇笔记
+    details: NumPy 数组与矩阵运算、Pandas 结构化数据处理，大数据与机器学习方向的入门基石。
+    link: /bigdata/
+    items:
+      - title: NumPy 知识总结
+        link: /bigdata/numpy
+      - title: Pandas 知识总结
+        link: /bigdata/pandas
+  - key: java
+    icon: ☕
+    color: '#8b6bd0'
+    title: Java 后端
+    meta: 整理中
+    details: Java 基础语法、集合框架、并发、JVM 与 Spring 后端开发笔记，内容就绪后更新。
+    pending: true
+    link: /java/
+  - key: ai
+    icon: 🤖
+    color: '#a44930'
+    title: AI 大模型应用
+    meta: 7 个模块
+    details: LangChain、LangGraph、RAG 与项目实战，覆盖 Agent 开发、企业实战与面试题库。
+    wide: true
+    items:
+      - title: LangChain
+        link: /langchain/
+      - title: LangGraph
+        link: /langgraph/
+      - title: RAG 项目
+        link: /rag/
+      - title: 携程助手项目
+        link: /ctrip/
+      - title: OpenClaw 企业实战
+        link: /openclaw/
+      - title: Agent Loop & Loop Engineering
+        link: /agent-loop/
+      - title: 面试考核题库
+        link: /interview/
 ---
 
 <script setup>

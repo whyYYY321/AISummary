@@ -1,6 +1,24 @@
 <script setup lang="ts">
 import { useData, withBase } from 'vitepress'
 
+interface HomeLink {
+  title: string
+  link: string
+}
+
+interface HomeGroup {
+  key: string
+  icon: string
+  color: string
+  title: string
+  meta?: string
+  details: string
+  link?: string
+  wide?: boolean
+  pending?: boolean
+  items?: HomeLink[]
+}
+
 interface HomeContent {
   hero: {
     name: string
@@ -8,7 +26,7 @@ interface HomeContent {
     tagline?: string
     actions: { text: string; link: string }[]
   }
-  features: { title: string; details: string; link: string }[]
+  groups: HomeGroup[]
 }
 
 const { frontmatter } = useData<HomeContent>()
@@ -31,20 +49,40 @@ const { frontmatter } = useData<HomeContent>()
     </section>
 
     <section class="home-library" aria-labelledby="library-title">
-      <h2 id="library-title">学习与项目</h2>
-      <div class="library-grid">
-        <a
-          v-for="feature in frontmatter.features"
-          :key="feature.link"
-          class="library-entry"
-          :href="withBase(feature.link)"
+      <h2 id="library-title">学习入口</h2>
+      <div class="group-grid">
+        <article
+          v-for="group in frontmatter.groups"
+          :key="group.key"
+          class="group-card"
+          :class="{ 'is-wide': group.wide, 'is-pending': group.pending }"
+          :style="{ '--accent': group.color }"
         >
-          <div>
-            <h3>{{ feature.title }}</h3>
-            <p>{{ feature.details }}</p>
-          </div>
-          <span class="entry-arrow" aria-hidden="true">↗</span>
-        </a>
+          <component
+            :is="group.link ? 'a' : 'div'"
+            class="group-head"
+            :href="group.link ? withBase(group.link) : undefined"
+          >
+            <span class="group-icon" aria-hidden="true">{{ group.icon }}</span>
+            <span class="group-heading">
+              <span class="group-title-row">
+                <span class="group-title">{{ group.title }}</span>
+                <span v-if="group.meta" class="group-meta">{{ group.meta }}</span>
+              </span>
+              <span class="group-details">{{ group.details }}</span>
+            </span>
+            <span v-if="group.link" class="group-arrow" aria-hidden="true">↗</span>
+          </component>
+
+          <ul v-if="group.items && group.items.length" class="group-list">
+            <li v-for="item in group.items" :key="item.link">
+              <a class="group-item" :href="withBase(item.link)">
+                <span>{{ item.title }}</span>
+                <span class="item-arrow" aria-hidden="true">→</span>
+              </a>
+            </li>
+          </ul>
+        </article>
       </div>
     </section>
   </main>
@@ -52,7 +90,7 @@ const { frontmatter } = useData<HomeContent>()
 
 <style scoped>
 .knowledge-home {
-  width: min(100% - 64px, 1080px);
+  width: min(100% - 64px, 1120px);
   margin: 0 auto;
   padding: clamp(48px, 7vw, 104px) 0 clamp(56px, 7vw, 100px);
 }
@@ -116,59 +154,200 @@ const { frontmatter } = useData<HomeContent>()
   color: var(--vp-c-text-1);
 }
 
-.library-grid {
+.group-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 16px;
+  gap: 18px;
 }
 
-.library-entry {
+.group-card {
+  --accent: var(--vp-c-brand-1);
+  position: relative;
   display: flex;
-  justify-content: space-between;
+  flex-direction: column;
   gap: 16px;
-  min-height: 132px;
-  padding: 24px 26px;
-  border-radius: 12px;
-  border: 1px solid var(--vp-c-divider);
+  padding: 22px 24px 20px;
+  border-radius: 16px;
+  border: 1px solid color-mix(in srgb, var(--accent) 28%, var(--vp-c-divider));
+  background:
+    linear-gradient(180deg, color-mix(in srgb, var(--accent) 9%, var(--vp-c-bg-elv)) 0%, var(--vp-c-bg-elv) 58%);
+  overflow: hidden;
+  transition: transform .2s ease, border-color .2s ease, box-shadow .2s ease;
+}
+
+.group-card::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 3px;
+  background: linear-gradient(90deg, var(--accent), color-mix(in srgb, var(--accent) 15%, transparent));
+}
+
+.group-card:hover {
+  transform: translateY(-3px);
+  border-color: color-mix(in srgb, var(--accent) 55%, var(--vp-c-divider));
+  box-shadow: 0 14px 30px -16px color-mix(in srgb, var(--accent) 55%, transparent);
+}
+
+.group-card.is-wide {
+  grid-column: 1 / -1;
+}
+
+.group-card.is-pending {
+  border-style: dashed;
   background: var(--vp-c-bg-elv);
-  color: var(--vp-c-text-1);
+}
+
+.group-card.is-pending::before {
+  opacity: .45;
+}
+
+.group-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  color: inherit;
   text-decoration: none;
-  transition: background-color .18s ease, border-color .18s ease;
 }
 
-.library-entry:hover {
-  background: var(--vp-c-bg-soft);
-  border-color: var(--vp-c-border);
+div.group-head {
+  cursor: default;
 }
 
-.library-entry h3 {
-  margin: 0;
+.group-icon {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 46px;
+  height: 46px;
+  border-radius: 12px;
+  border: 1px solid color-mix(in srgb, var(--accent) 32%, transparent);
+  background: color-mix(in srgb, var(--accent) 13%, var(--vp-c-bg-elv));
+  font-size: 24px;
+  line-height: 1;
+}
+
+.group-heading {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.group-title-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.group-title {
   font-size: 21px;
   font-weight: 650;
-  line-height: 1.4;
+  line-height: 1.35;
+  color: var(--vp-c-text-1);
+  transition: color .18s ease;
 }
 
-.library-entry p {
-  margin: 8px 0 0;
-  font-size: 15px;
+a.group-head:hover .group-title {
+  color: var(--accent);
+}
+
+.group-meta {
+  padding: 2px 9px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--accent) 28%, transparent);
+  background: color-mix(in srgb, var(--accent) 8%, transparent);
+  color: color-mix(in srgb, var(--accent) 82%, var(--vp-c-text-1));
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.6;
+  white-space: nowrap;
+}
+
+.group-details {
+  font-size: 14.5px;
   line-height: 1.65;
   color: var(--vp-c-text-2);
 }
 
-.library-grid > .library-entry:last-child:nth-child(odd) {
-  grid-column: 1 / -1;
+.group-arrow {
+  flex: none;
+  margin-top: 2px;
+  color: color-mix(in srgb, var(--accent) 80%, var(--vp-c-text-1));
+  font-size: 20px;
+  line-height: 1.2;
+  transition: transform .2s ease;
 }
 
-.entry-arrow {
+a.group-head:hover .group-arrow {
+  transform: translate(2px, -2px);
+}
+
+.group-list {
+  list-style: none;
+  margin: 0;
+  padding: 14px 0 0;
+  border-top: 1px dashed color-mix(in srgb, var(--accent) 26%, var(--vp-c-divider));
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+}
+
+.group-card.is-wide .group-list {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: 14px;
+}
+
+.group-list li {
+  margin: 0;
+}
+
+.group-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 9px 12px;
+  border-radius: 10px;
+  border: 1px solid transparent;
+  background: color-mix(in srgb, var(--vp-c-bg) 55%, transparent);
+  color: var(--vp-c-text-1);
+  font-size: 14.5px;
+  line-height: 1.5;
+  text-decoration: none;
+  transition: background-color .18s ease, border-color .18s ease, color .18s ease;
+}
+
+.group-item:hover {
+  background: color-mix(in srgb, var(--accent) 12%, var(--vp-c-bg-elv));
+  border-color: color-mix(in srgb, var(--accent) 34%, transparent);
+  color: color-mix(in srgb, var(--accent) 78%, var(--vp-c-text-1));
+}
+
+.item-arrow {
   flex: none;
-  color: var(--vp-c-brand-1);
-  font-size: 20px;
-  line-height: 1.4;
+  font-size: 14px;
+  color: color-mix(in srgb, var(--accent) 70%, var(--vp-c-text-2));
+  transition: transform .18s ease;
+}
+
+.group-item:hover .item-arrow {
+  transform: translateX(3px);
 }
 
 .knowledge-home a:focus-visible {
-  outline: 2px solid var(--vp-c-brand-1);
-  outline-offset: 4px;
+  outline: 2px solid var(--accent, var(--vp-c-brand-1));
+  outline-offset: 3px;
+  border-radius: 10px;
+}
+
+@media (max-width: 860px) {
+  .group-card.is-wide .group-list {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 @media (max-width: 640px) {
@@ -177,20 +356,30 @@ const { frontmatter } = useData<HomeContent>()
     padding-top: 44px;
   }
 
-  .library-grid {
+  .group-grid {
     grid-template-columns: 1fr;
-    gap: 12px;
+    gap: 14px;
   }
 
-  .library-entry {
-    min-height: 0;
-    padding: 20px;
+  .group-card {
+    padding: 20px 18px 18px;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .library-entry {
+  .group-card,
+  .group-item,
+  .group-arrow,
+  .item-arrow {
     transition: none;
   }
+}
+
+.dark .group-card {
+  background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 16%, var(--vp-c-bg-elv)) 0%, var(--vp-c-bg-elv) 58%);
+}
+
+.dark .group-card.is-pending {
+  background: var(--vp-c-bg-elv);
 }
 </style>
