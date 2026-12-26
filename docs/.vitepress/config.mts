@@ -44,6 +44,7 @@ export default withMermaid(defineConfig({
       {
         text: 'AI',
         items: [
+          { text: '模块首页', link: '/ai/' },
           { text: 'LangChain', link: '/langchain/' },
           { text: 'LangGraph', link: '/langgraph/' },
           { text: '携程助手项目', link: '/ctrip/' },
@@ -119,6 +120,35 @@ export default withMermaid(defineConfig({
         {
           text: 'Java 后端',
           link: '/java/'
+        }
+      ],
+      '/ai/': [
+        {
+          text: 'AI 大模型应用',
+          link: '/ai/'
+        },
+        {
+          text: '框架教程',
+          items: [
+            { text: 'LangChain', link: '/langchain/' },
+            { text: 'LangGraph', link: '/langgraph/' },
+            { text: 'RAG 项目', link: '/rag/' }
+          ]
+        },
+        {
+          text: '项目实战',
+          items: [
+            { text: '携程智能助手项目', link: '/ctrip/' },
+            { text: 'OpenClaw 企业实战', link: '/openclaw/' },
+            { text: 'Agent Loop & Loop Engineering', link: '/agent-loop/' }
+          ]
+        },
+        {
+          text: '面试题库',
+          items: [
+            { text: '面试考核题库（86 题）', link: '/interview/' },
+            { text: '面试真题整理（75 题）', link: '/interview/real-questions' }
+          ]
         }
       ],
       '/langchain/': [

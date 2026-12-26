@@ -2,6 +2,8 @@
 
 ## 未发布
 
+- 2026-12-26：新增 AI 模块首页（docs/ai/index.md）：按框架教程 / 项目实战 / 面试题库三类汇总 LangChain、LangGraph、RAG、携程助手、OpenClaw、Agent Loop 与面试题库入口，附学习路径；顶部导航 AI 下拉新增「模块首页」，新增 `/ai/` 侧边栏，首页 AI 卡片标题区链接改为 `/ai/`。影响范围为 docs/ai、docs/index.md 与站点导航/侧边栏配置。
+
 - 2026-12-26：统一模块顺序为 Java、Python、大数据、运维、AI：首页 tagline、首页卡片顺序与顶部导航依次调整，站点 description 同步改写。影响范围为 docs/index.md 与 docs/.vitepress/config.mts。
 
 - 2026-12-26：首页「AI 大模型应用」卡片标题区增加跳转链接（指向 /langchain/），与其它模块卡片一致支持点击进入并显示 ↗ 箭头与悬停高亮。影响范围为 docs/index.md。
