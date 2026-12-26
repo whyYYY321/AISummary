@@ -14,10 +14,34 @@ groups:
     icon: ☕
     color: '#8b6bd0'
     title: Java 后端
-    meta: 整理中
-    details: Java 基础语法、集合框架、并发、JVM 与 Spring 后端开发笔记，内容就绪后更新。
-    pending: true
+    meta: 19 篇笔记
+    details: HTML / CSS / JavaScript 前端基础、Servlet / JSP / FreeMarker 与 Spring 全家桶、SpringBoot、Linux 部署、Redis 缓存及云日记项目实战。
     link: /java/
+    items:
+      - title: HTML 知识总结
+        link: /java/html
+      - title: CSS 知识总结
+        link: /java/css
+      - title: JavaScript 基础语法
+        link: /java/js-basic
+      - title: Servlet 入门
+        link: /java/servlet-basic
+      - title: Servlet 进阶
+        link: /java/servlet-advanced
+      - title: JSP
+        link: /java/jsp
+      - title: Spring IoC & DI
+        link: /java/spring-ioc-di
+      - title: SpringMVC
+        link: /java/springmvc
+      - title: SpringBoot
+        link: /java/springboot
+      - title: Linux 常用指令
+        link: /java/linux
+      - title: Redis 缓存
+        link: /java/redis
+      - title: 云日记 · 项目复盘总结
+        link: /java/cloud-note-review
   - key: python
     icon: 🐍
     color: '#3b7ddd'

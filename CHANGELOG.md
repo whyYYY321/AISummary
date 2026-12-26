@@ -2,6 +2,8 @@
 
 ## 未发布
 
+- 2026-12-26：接入 JavaEE 阶段全部笔记（docs/java 由占位页改为完整模块，共 19 篇）：前端基础 6 篇（HTML、CSS、JavaScript 基础语法、JS 事件 + BOM + DOM + 表单、JQuery & Ajax、Bootstrap & LayUI）、JavaWeb 核心 4 篇（Servlet 入门 / 进阶、JSP、FreeMarker）、Spring 生态 5 篇（Spring IoC & DI、Spring AOP、Spring JDBC 与事务、SpringMVC、SpringBoot）、部署与缓存 2 篇（Linux 常用指令、Redis 缓存）、云日记项目实战 2 篇（用户模块构建思路、项目复盘总结）。源文件来自 Obsidian `javaEE/02-知识总结` 与 `03-代码练习/云日记`：去掉 Obsidian frontmatter，补齐缺失的 H1 标题，`[[wikilink]]` 转为站内链接或关联提示，Obsidian callout 转为 VitePress tip 容器，修正标题/表格中未转义的 `<tx:advice>`、`<if>` 等标签，清理本地 Windows 路径。`docs/java/index.md` 重写为模块首页（分类目录表 + 学习路径），侧边栏改为 5 个分组，首页 Java 卡片改为 19 篇笔记并补齐子条目。影响范围为 docs/java、docs/index.md 与站点侧边栏配置。
+
 - 2026-12-26：新增 AI 模块首页（docs/ai/index.md）：按框架教程 / 项目实战 / 面试题库三类汇总 LangChain、LangGraph、RAG、携程助手、OpenClaw、Agent Loop 与面试题库入口，附学习路径；顶部导航 AI 下拉新增「模块首页」，新增 `/ai/` 侧边栏，首页 AI 卡片标题区链接改为 `/ai/`。影响范围为 docs/ai、docs/index.md 与站点导航/侧边栏配置。
 
 - 2026-12-26：统一模块顺序为 Java、Python、大数据、运维、AI：首页 tagline、首页卡片顺序与顶部导航依次调整，站点 description 同步改写。影响范围为 docs/index.md 与 docs/.vitepress/config.mts。

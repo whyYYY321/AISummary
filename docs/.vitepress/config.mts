@@ -120,6 +120,50 @@ export default withMermaid(defineConfig({
         {
           text: 'Java 后端',
           link: '/java/'
+        },
+        {
+          text: '前端基础',
+          items: [
+            { text: 'HTML 知识总结', link: '/java/html' },
+            { text: 'CSS 知识总结', link: '/java/css' },
+            { text: 'JavaScript 基础语法', link: '/java/js-basic' },
+            { text: 'JS 事件 + BOM + DOM + 表单', link: '/java/js-dom' },
+            { text: 'JQuery & Ajax', link: '/java/jquery-ajax' },
+            { text: 'Bootstrap & LayUI', link: '/java/bootstrap-layui' }
+          ]
+        },
+        {
+          text: 'JavaWeb 核心',
+          items: [
+            { text: 'Servlet 入门', link: '/java/servlet-basic' },
+            { text: 'Servlet 进阶', link: '/java/servlet-advanced' },
+            { text: 'JSP', link: '/java/jsp' },
+            { text: 'FreeMarker', link: '/java/freemarker' }
+          ]
+        },
+        {
+          text: 'Spring 生态',
+          items: [
+            { text: 'Spring IoC & DI', link: '/java/spring-ioc-di' },
+            { text: 'Spring AOP', link: '/java/spring-aop' },
+            { text: 'Spring JDBC 与事务', link: '/java/spring-jdbc-tx' },
+            { text: 'SpringMVC', link: '/java/springmvc' },
+            { text: 'SpringBoot', link: '/java/springboot' }
+          ]
+        },
+        {
+          text: '部署与缓存',
+          items: [
+            { text: 'Linux 常用指令', link: '/java/linux' },
+            { text: 'Redis 缓存', link: '/java/redis' }
+          ]
+        },
+        {
+          text: '项目实战 · 云日记',
+          items: [
+            { text: '用户模块构建思路', link: '/java/cloud-note-user' },
+            { text: '项目复盘总结', link: '/java/cloud-note-review' }
+          ]
         }
       ],
       '/ai/': [
