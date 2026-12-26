@@ -2,6 +2,8 @@
 
 ## 未发布
 
+- 2026-12-26：首页优化：「学习入口」改为「笔记入口」；大模块子条目改为固定显示 3 行（宽卡片 2 列 × 2 行共 4 项），超出部分在列表内滚轮滚动查看，并新增随主题色的细滚动条；模块顺序调整为 Java 后端、Python 编程最前；主按钮文案精简为「开始阅读」。影响范围为 docs/index.md 与 docs/.vitepress/theme/KnowledgeHome.vue。
+
 - 2026-12-26：面试真题按模块拆分出独立文档：docs/ops/interview.md《Docker & K8s 面试真题》（9 题，Q1–Q9），docs/python/interview.md《Python 面试真题》（25 题，Q10–Q34：Python 语言基础、并发并行与异步、计算机网络）；Python / 运维索引页、首页卡片、导航与侧边栏加入入口，面试真题全本页与面试题库首页增加拆分指引。影响范围为 docs/ops、docs/python、docs/interview、docs/index.md 与站点导航。
 
 - 2026-12-26：将 NumPy、Pandas 两篇笔记从「大数据」模块移至 Python 模块（docs/python/numpy.md、docs/python/pandas.md），Python 索引与侧边栏新增「数据分析基础库」分组，Python 首页卡片增至 7 篇；大数据模块改为「整理中」占位页，导航改为单项入口。影响范围为 docs/python、docs/bigdata、docs/index.md、站点导航与侧边栏。

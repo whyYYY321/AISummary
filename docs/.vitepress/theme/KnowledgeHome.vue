@@ -49,7 +49,7 @@ const { frontmatter } = useData<HomeContent>()
     </section>
 
     <section class="home-library" aria-labelledby="library-title">
-      <h2 id="library-title">学习入口</h2>
+      <h2 id="library-title">笔记入口</h2>
       <div class="group-grid">
         <article
           v-for="group in frontmatter.groups"
@@ -287,22 +287,49 @@ a.group-head:hover .group-arrow {
 }
 
 .group-list {
+  --list-rows: 3;
+  --item-h: 40px;
+  --item-gap: 8px;
   list-style: none;
   margin: 0;
-  padding: 14px 0 0;
+  padding: 14px 6px 0 0;
   border-top: 1px dashed color-mix(in srgb, var(--accent) 26%, var(--vp-c-divider));
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 8px;
+  gap: var(--item-gap);
+  max-height: calc(var(--list-rows) * var(--item-h) + (var(--list-rows) - 1) * var(--item-gap));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--accent) 34%, transparent) transparent;
+}
+
+.group-list::-webkit-scrollbar {
+  width: 6px;
+}
+
+.group-list::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.group-list::-webkit-scrollbar-thumb {
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--accent) 30%, transparent);
+}
+
+.group-list:hover::-webkit-scrollbar-thumb {
+  background: color-mix(in srgb, var(--accent) 52%, transparent);
 }
 
 .group-card.is-wide .group-list {
+  --list-rows: 2;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   column-gap: 14px;
 }
 
 .group-list li {
   margin: 0;
+  min-width: 0;
 }
 
 .group-item {
@@ -310,7 +337,9 @@ a.group-head:hover .group-arrow {
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding: 9px 12px;
+  box-sizing: border-box;
+  min-height: var(--item-h);
+  padding: 8px 12px;
   border-radius: 10px;
   border: 1px solid transparent;
   background: color-mix(in srgb, var(--vp-c-bg) 55%, transparent);
@@ -346,6 +375,7 @@ a.group-head:hover .group-arrow {
 
 @media (max-width: 860px) {
   .group-card.is-wide .group-list {
+    --list-rows: 3;
     grid-template-columns: minmax(0, 1fr);
   }
 }

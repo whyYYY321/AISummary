@@ -6,10 +6,18 @@ hero:
   text: 从编程基础到 AI 大模型应用
   tagline: Python、运维、大数据、AI 与 Java 五大方向的学习笔记与项目实战复盘。
   actions:
-    - text: 从 Python 开始阅读
+    - text: 开始阅读
       link: /python/
 
 groups:
+  - key: java
+    icon: ☕
+    color: '#8b6bd0'
+    title: Java 后端
+    meta: 整理中
+    details: Java 基础语法、集合框架、并发、JVM 与 Spring 后端开发笔记，内容就绪后更新。
+    pending: true
+    link: /java/
   - key: python
     icon: 🐍
     color: '#3b7ddd'
@@ -56,14 +64,6 @@ groups:
     details: Hadoop、Hive、Spark、Flink 等大数据笔记整理中；NumPy 与 Pandas 已归入 Python 模块。
     link: /bigdata/
     pending: true
-  - key: java
-    icon: ☕
-    color: '#8b6bd0'
-    title: Java 后端
-    meta: 整理中
-    details: Java 基础语法、集合框架、并发、JVM 与 Spring 后端开发笔记，内容就绪后更新。
-    pending: true
-    link: /java/
   - key: ai
     icon: 🤖
     color: '#a44930'
