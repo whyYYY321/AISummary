@@ -147,3 +147,21 @@ body {
   --vp-code-bg: #35312c;
   --vp-code-block-bg: #211f1c;
 }
+
+/* Keep long module dropdowns (Java / 大数据) inside the viewport. */
+.VPNavBarMenuGroup .VPMenu {
+  max-height: calc(100vh - var(--vp-nav-height) - 24px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--vp-c-divider) transparent;
+}
+
+.VPNavBarMenuGroup .VPMenu::-webkit-scrollbar {
+  width: 5px;
+}
+
+.VPNavBarMenuGroup .VPMenu::-webkit-scrollbar-thumb {
+  border-radius: 3px;
+  background: var(--vp-c-divider);
+}

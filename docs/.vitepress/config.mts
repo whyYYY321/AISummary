@@ -18,7 +18,32 @@ export default withMermaid(defineConfig({
     aside: 'left',
     nav: [
       { text: '首页', link: '/' },
-      { text: 'Java', link: '/java/' },
+      {
+        text: 'Java',
+        items: [
+          { text: '模块首页', link: '/java/' },
+          { text: 'HTML 知识总结', link: '/java/html' },
+          { text: 'CSS 知识总结', link: '/java/css' },
+          { text: 'JavaScript 基础语法', link: '/java/js-basic' },
+          { text: 'JS 事件 + BOM + DOM + 表单', link: '/java/js-dom' },
+          { text: 'JQuery & Ajax', link: '/java/jquery-ajax' },
+          { text: 'Bootstrap & LayUI', link: '/java/bootstrap-layui' },
+          { text: 'Servlet 入门', link: '/java/servlet-basic' },
+          { text: 'Servlet 进阶', link: '/java/servlet-advanced' },
+          { text: 'JSP', link: '/java/jsp' },
+          { text: 'FreeMarker', link: '/java/freemarker' },
+          { text: 'Spring IoC & DI', link: '/java/spring-ioc-di' },
+          { text: 'Spring AOP', link: '/java/spring-aop' },
+          { text: 'Spring JDBC 与事务', link: '/java/spring-jdbc-tx' },
+          { text: 'SpringMVC', link: '/java/springmvc' },
+          { text: 'SpringBoot', link: '/java/springboot' },
+          { text: 'Linux 常用指令', link: '/java/linux' },
+          { text: 'Redis 缓存', link: '/java/redis' },
+          { text: '用户模块构建思路', link: '/java/cloud-note-user' },
+          { text: '项目复盘总结', link: '/java/cloud-note-review' },
+          { text: '云R记课件（PDF 转换版）', link: '/java/cloud-note-pdf' }
+        ]
+      },
       {
         text: 'Python',
         items: [
@@ -28,10 +53,32 @@ export default withMermaid(defineConfig({
           { text: 'Python 网络与并发编程', link: '/python/network-concurrency' },
           { text: '聊天室项目代码拆解', link: '/python/chatroom-code' },
           { text: '聊天室运行流程走查', link: '/python/chatroom-flow' },
+          { text: 'NumPy 知识总结', link: '/python/numpy' },
+          { text: 'Pandas 知识总结', link: '/python/pandas' },
           { text: 'Python 面试真题', link: '/python/interview' }
         ]
       },
-      { text: '大数据', link: '/bigdata/' },
+      {
+        text: '大数据',
+        items: [
+          { text: '模块首页', link: '/bigdata/' },
+          { text: 'ZooKeeper 知识总结', link: '/bigdata/zookeeper' },
+          { text: 'HDFS 知识总结', link: '/bigdata/hdfs' },
+          { text: 'MapReduce 知识总结', link: '/bigdata/mapreduce' },
+          { text: 'YARN 知识总结', link: '/bigdata/yarn' },
+          { text: 'Hive 知识总结', link: '/bigdata/hive' },
+          { text: 'Scala 基础语法', link: '/bigdata/scala-basic' },
+          { text: 'Scala 面向对象', link: '/bigdata/scala-oop' },
+          { text: 'Scala 高阶函数', link: '/bigdata/scala-higher-order' },
+          { text: 'Scala 集合与泛型', link: '/bigdata/scala-collection' },
+          { text: 'Scala 模式匹配', link: '/bigdata/scala-pattern-matching' },
+          { text: 'Scala IO 流与隐式', link: '/bigdata/scala-io-implicit' },
+          { text: 'Spark Core', link: '/bigdata/spark-core' },
+          { text: 'Spark SQL', link: '/bigdata/spark-sql' },
+          { text: 'Spark 优化', link: '/bigdata/spark-optimize' },
+          { text: '大数据阶段一面试真题', link: '/bigdata/interview' }
+        ]
+      },
       {
         text: '运维',
         items: [
